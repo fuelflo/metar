@@ -15,7 +15,7 @@ Weather
   -r              Raw messages only
   -j              JSON array of stations, one array per refresh
   --no-color      Disable METAR and TAF colors (also: NO_COLOR)
-  -v              Show timing on stderr
+  -v              Show version, Go runtime, platform and timing on stderr
 
 Station directory
   -s TEXT         Find a station by name or code

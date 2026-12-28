@@ -1,3 +1,10 @@
+### 2026-12-28 (v2.7.1, fork)
+
+* Show the Go version and operating system/architecture with `-v`.
+* Build release binaries with the latest stable Go toolchain. Building from source now requires Go 1.26 or newer.
+* Test Go 1.26 and stable with race detection, check formatting and scan for known vulnerabilities before builds and weekly.
+* Check GitHub Actions and Go modules monthly with Dependabot.
+
 ### 2026-12-28 (v2.7.0, fork)
 * Highlight TAF changes, time periods, weather and temperatures in interactive terminals. Preserve plain and raw output.
 * Refresh the bundled directory to 9,126 entries across 249 countries and territories using OurAirports and AviationWeather.gov.

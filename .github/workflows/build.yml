@@ -4,12 +4,37 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * 1'
 
 permissions:
   contents: read
 
 jobs:
   test:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        go: ['1.26.x', 'stable']
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: ${{ matrix.go }}
+          check-latest: true
+          cache: false
+      - name: Check formatting
+        if: matrix.go == 'stable'
+        run: |
+          files=$(gofmt -l .)
+          if [[ -n "$files" ]]; then echo "$files"; exit 1; fi
+      - run: go test -race ./...
+      - run: go vet ./...
+
+  vulnerabilities:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -17,13 +42,13 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v7.1.0
         with:
-          go-version-file: go.mod
+          go-version: stable
+          check-latest: true
           cache: false
-      - run: go test ./...
-      - run: go vet ./...
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
   build:
-    needs: test
+    needs: [test, vulnerabilities]
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -35,7 +60,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v7.1.0
         with:
-          go-version-file: go.mod
+          go-version: stable
+          check-latest: true
           cache: false
       - name: Compile and checksum
         id: package

@@ -1,7 +1,7 @@
 # metar
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Go](https://img.shields.io/badge/Go-1.24.4%2B-00ADD8?logo=go&logoColor=white)](go.mod)
+[![Go](https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white)](go.mod)
 [![Platforms](https://img.shields.io/badge/Linux%20%7C%20macOS%20%7C%20Windows-amd64%20%2B%20arm64-blue)](.github/workflows/build.yml)
 [![Weather](https://img.shields.io/badge/weather-NOAA-005EA8)](https://aviationweather.gov/)
 
@@ -106,7 +106,7 @@ Updates are stored in your operating system's user cache under `metar/stations.j
 
 ## Run from source
 
-With Go 1.24.4 or newer, run these commands in the directory containing `go.mod`:
+With Go 1.26 or newer, run these commands in the directory containing `go.mod`:
 
 ```sh
 go run -buildvcs=false . -s munich
@@ -131,7 +131,7 @@ Build the whole package (`.`). Airport and country searches work offline. Weathe
 | `-j` | One JSON array per successful request |
 | `-t N` | Request timeout in seconds (1–10; default 4) |
 | `-w N` | Wait 1–86400 seconds after each attempt and repeat; 0 runs once. Stop with Ctrl+C |
-| `-v` | Timing diagnostics on stderr |
+| `-v` | Version, Go runtime, OS/architecture and timing on stderr |
 | `-V` | Print the embedded `VERSION` |
 | `--no-color` | Disable terminal colors. Setting `NO_COLOR` also works |
 | `--update-stations` | Download the station directory now; use alone |
@@ -185,6 +185,8 @@ Exit codes for a single run: **0** success, **1** lookup, network, decoding or m
 go test ./...
 go vet ./...
 ```
+
+CI runs `go test -race ./...` and `go vet ./...` on Go 1.26 and the latest stable Go. Release builds use stable Go. CI checks formatting and runs `govulncheck` before builds, with an additional weekly scan. Dependabot checks Actions and Go modules monthly.
 
 Tests use local fixtures and an HTTP test server. Maintainers can [refresh the bundled directory](util/README.md). When reporting a bug, include the command, version and relevant output.
 

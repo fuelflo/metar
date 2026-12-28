@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"metar/data"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -53,6 +54,9 @@ func run() int {
 		return 0
 	}
 	args := flag.Args()
+	if o.verbose {
+		fmt.Fprintf(os.Stderr, "%s | %s | %s/%s\n", strings.TrimSpace(version), runtime.Version(), runtime.GOOS, runtime.GOARCH)
+	}
 	if *update {
 		if flag.NFlag() != 1 || len(args) > 0 {
 			return usageError("use --update-stations on its own")
@@ -115,7 +119,7 @@ func run() int {
 			fmt.Fprintln(os.Stderr, err)
 		}
 		if o.verbose {
-			fmt.Fprintf(os.Stderr, "%s Download: %s Total: %s\n", strings.TrimSpace(version), elapsed, time.Since(start))
+			fmt.Fprintf(os.Stderr, "Download: %s Total: %s\n", elapsed, time.Since(start))
 		}
 		if o.wait == 0 {
 			if err != nil || len(unknown) > 0 {
