@@ -5,67 +5,59 @@
 [![Platforms](https://img.shields.io/badge/Linux%20%7C%20macOS%20%7C%20Windows-amd64%20%2B%20arm64-blue)](.github/workflows/build.yml)
 [![Weather](https://img.shields.io/badge/weather-NOAA-005EA8)](https://aviationweather.gov/)
 
-**Check airport weather from your terminal.** Enter an airport code like `MUC` or `EDDM` to see recent observations (METAR) and the airport forecast (TAF). One executable, no account or API key. This is a fork of [esperlu/metar](https://github.com/esperlu/metar).
+Check airport observations (METAR) and forecasts (TAF) from your terminal. One executable, no account or API key.
 
-[Download](#download-a-build) · [Install](#install-for-your-user-linux-and-macos) · [Examples](#try-it) · [Update stations](#update-stations) · [All options](#usage) · [Changes](changelog.md)
-
-![Terminal preview: red 35-knot gusts and 1°C spread at JFK, yellow 25-knot gusts and 2°C spread at Munich, and gray RMK remarks](docs/terminal-warnings.png)
-
-Sample reports illustrating the warning colors. Actual colors depend on your terminal theme. Use `--no-color` for plain text.
-
-## Try it
+**[Download the latest release](https://github.com/fuelflo/metar/releases/latest)** · [Install](#install) · [Departure and arrival](#departure-and-arrival) · [Options](#options) · [Changelog](changelog.md)
 
 ```sh
-metar -s munich          # Find an airport code, even offline
-metar MUC                # Observations and forecast
-metar -f MUC             # Just the forecast
-metar -c -a MUC FRA BER  # Compare airports and check observation age
+metar MUC                       # Recent observations and forecast
+metar -c -a MUC FRA BER         # Compare current conditions and report ages
+metar -f -e 0930,1645 MUC JFK   # Highlight two times in both forecasts
+metar -s "new york"             # Find airport codes offline
 ```
 
-For a quick comparison across five airports:
+![Sample output showing red gusts and a 1°C spread at JFK, yellow gusts and a 2°C spread at Munich, and gray remarks](docs/terminal-warnings.png)
+
+## Departure and arrival
 
 ```sh
-metar -c -a eddm eddf eddb egll lfpg
+metar -e 1430 LHR
+metar -f -e 0930,1645 MUC JFK
 ```
 
-Example snapshot:
+`-e 1430` highlights forecast groups that overlap **13:30–15:30 UTC** with a light blue-gray background. Separate multiple times with commas. Every time applies to every airport.
 
-```text
-ICAO  TIME   WIND            VIS        CLOUDS     T/TD     QNH   AGE
-EDDM  1350Z  26018G28KT      9999       SCT016     08/06    1017   31m
-EDDF  1350Z  26014KT         9999       FEW033     11/06    1017   31m
-EDDB  1350Z  29016KT         9999       SCT021     09/06    1007   31m
-EGLL  1350Z  28013KT         9999       NCD        11/03    1022   31m
-LFPG  1400Z  28010KT         9999       SCT036     11/08    1023   21m
-```
+Use `HHMM` or `HH:MM`, optionally followed by `Z`. Each time means its next occurrence within 24 hours. Earlier clock times mean tomorrow. Watch mode keeps those dates fixed.
 
-The table shows the latest observation per station. Time is UTC. Wind and visibility retain their reported units (four digits for metres, `SM` for statute miles). `9999` means at least 10 km. `CAVOK` is shown with `9999`. CLOUDS shows the first reported layer or sky condition. T/TD is temperature/dew point in °C; `M` indicates a negative value. Pressure is in hPa unless the original `A` group is shown (e.g. `A2992` = 29.92 inHg). A dash indicates an absent or unrecognized group. Use the full report for other layers, weather and trends.
+The background marks entire groups. During `BECMG`, both the previous and incoming conditions may apply. `TEMPO` and `PROB` apply only during their stated periods. Read the full forecast for conditions carried over from earlier groups. A time window outside the forecast has no highlight.
 
-## Download a build
+Use normal output or `-f` in a color terminal. If highlights are missing, check `NO_COLOR`, `TERM` and whether output is redirected.
 
-1. Open **Releases** in this repository. Under **Assets**, choose `linux`, `darwin` (macOS) or `windows`, then `amd64` (Intel/AMD x64) or `arm64` (Apple Silicon and other ARM64 devices).
-2. Download the executable and `SHA256SUMS` into the same directory. If the release offers ZIPs, extract the one for your platform instead.
-3. Open a terminal in that directory. Check the file before renaming it. For development builds, sign in to GitHub and look under **Actions → Build metar → successful run → Artifacts**.
+## Install
 
-**Linux** (example for x64):
+Download one executable and `SHA256SUMS` from [Releases](https://github.com/fuelflo/metar/releases). Choose `amd64` for Intel/AMD x64 or `arm64` for Apple Silicon and other ARM64 systems. macOS builds use `darwin` in the filename. Run the appropriate commands in the download directory and verify the checksum before installing.
+
+**Linux (x64)**
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-mv metar-*-linux-amd64 metar
-chmod +x metar
-./metar -h
+mkdir -p "$HOME/.local/bin"
+install -m 755 metar-*-linux-amd64 "$HOME/.local/bin/metar"
 ```
 
-**macOS** (example for Apple Silicon):
+**macOS (Apple Silicon)**
 
 ```sh
 grep 'darwin-arm64$' SHA256SUMS | shasum -a 256 -c -
-mv metar-*-darwin-arm64 metar
-chmod +x metar
-./metar -h
+mkdir -p "$HOME/.local/bin"
+install -m 755 metar-*-darwin-arm64 "$HOME/.local/bin/metar"
 ```
 
-**Windows PowerShell** (example for x64): compare the printed hash with the one in `SHA256SUMS` before running the file.
+No `sudo` needed. This replaces an existing `~/.local/bin/metar`. If `metar -V` gives “command not found”, add `export PATH="$HOME/.local/bin:$PATH"` to `~/.bashrc` or `~/.zshrc` and open a new terminal.
+
+**Windows (PowerShell, x64)**
+
+Compare the hash with the matching entry in `SHA256SUMS` before renaming the file.
 
 ```powershell
 Get-FileHash .\metar-*-windows-amd64.exe -Algorithm SHA256
@@ -74,139 +66,86 @@ Rename-Item .\metar-*-windows-amd64.exe metar.exe
 .\metar.exe -h
 ```
 
-Use `./metar` (Windows: `.\metar.exe`) in the examples until you put the executable on your `PATH`. Workflow downloads are unsigned and expire after GitHub's retention period.
+## Options
 
-## Install for your user (Linux and macOS)
+`metar [options] STATION ...` accepts IATA and ICAO codes in any case. Put options first. `MUC`, `muc` and `EDDM` resolve to the same airport and are queried once. By default, stations appear in input order with up to four observations from the last four hours, newest first, and one forecast.
 
-After verifying and renaming the download to `metar` as shown above, run these commands from the download directory. No `sudo` is needed. This replaces any previous `metar` in your personal bin directory.
-
-```sh
-mkdir -p "$HOME/.local/bin"
-install -m 755 ./metar "$HOME/.local/bin/metar"
-```
-
-If `~/.local/bin` is missing from your `PATH`, add this line once to `~/.bashrc` (Bash) or `~/.zshrc` (Zsh):
-
-```sh
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-Open a new terminal and run `command -v metar` to check the path, then try `metar -V` and `metar MUC` from any directory.
-
-## Update stations
-
-The app includes an offline directory of airports and weather stations. A weather request checks its age at startup. Once it is 90 days old, the app downloads a fresh copy from OurAirports and AviationWeather.gov. This can delay that request. If the update fails, the last valid directory stays in use and automatic retries wait seven days. Searches never trigger a download.
-
-```sh
-metar --update-stations  # Update now and print the local file location
-metar --no-update MUC    # Fetch weather without updating the directory
-```
-
-Updates are stored in your operating system's user cache under `metar/stations.json`. No rebuild is needed. Deleting that file restores the bundled directory. This updates station names and codes only. `-w 300` refreshes **weather** every five minutes. A directory entry does not guarantee current observations or a forecast.
-
-## Run from source
-
-With Go 1.26 or newer, run these commands in the directory containing `go.mod`:
-
-```sh
-go run -buildvcs=false . -s munich
-go run -buildvcs=false . -n 1 MUC
-go build -trimpath -buildvcs=false -ldflags='-s -w' -o metar .
-./metar -V
-```
-
-Build the whole package (`.`). Omit `-ldflags='-s -w'` to retain debugging information. Airport and country searches work offline. Weather requests require outbound HTTPS to `aviationweather.gov`.
-
-## Usage
-
-`metar [options] STATION ...` — put options before station names. Case is ignored. `metar muc eddm MUC` requests Munich once. Stations retain their first input position. One request fetches the selected stations together; reports are sorted newest first. By default the program displays up to four METARs and one TAF per station.
-
-| Option | Effect |
+| Option | What it does |
 |---|---|
-| `-c` | Compact table, latest METAR only; overrides `-n` |
-| `--stream` | Print two staggered batches as they finish. Order may change. Incompatible with `-j`. |
-| `--no-cache` | Bypass local weather cache reads and writes and request network revalidation |
-| `-a` | Age in minutes from `obsTime`, in normal or compact METAR output |
-| `-n N` | Up to 1–70 METARs per station (default 4) |
-| `-m` / `-f` | Only METARs / only forecasts; mutually exclusive |
-| `-r` | Raw messages, without headers, colors, calculations or TAF wrapping |
-| `-j` | One JSON array per successful request |
-| `-t N` | Weather request timeout in seconds (1–60; default 10). For slow responses, try `metar -t 20 DEL PVG BGGH`. |
-| `-w N` | Wait 60–86400 seconds after each attempt and repeat; 0 runs once. Stop with Ctrl+C |
-| `-v` | Show version, platform, cache age or HTTP status and network timings on stderr |
-| `-V` | Print the embedded `VERSION` |
-| `--no-color` | Disable terminal colors. Setting `NO_COLOR` also works |
-| `--update-stations` | Download the station directory now; use alone |
-| `--no-update` | Skip automatic station updates for this run |
-| `-s TEXT` | Search airport records by name or code |
-| `-lc [TEXT]` | List or filter countries and ISO codes |
-| `-la CODE ...` | List airports by ISO country code |
-| `-h` | Show help |
+| `-c` | Latest observation per station in a table; overrides `-n` |
+| `-a` | Show observation age in minutes, including in the table |
+| `-e TIME,...` or `--eta` | Highlight TAF groups within ±1 hour of each UTC time |
+| `-m` / `-f` | Only observations / only forecasts |
+| `-n N` | Up to 1–70 observations per station. `1` requests only the latest; higher values search `N + 2` hours, capped at 36 hours |
+| `-w N` | Refresh after 60–86400 seconds; `0` runs once. Stop with Ctrl+C |
+| `-t N` | Request timeout in seconds (1–60, default 10) |
+| `--stream` | Print two staggered batches as they finish. Order may change; unavailable with `-j` |
+| `-r` / `-j` | Raw messages / JSON array |
+| `--no-color` | Disable colors, as does setting `NO_COLOR` |
+| `--no-cache` | Bypass the local weather cache |
+| `-s TEXT` | Search for an airport by name or code |
+| `-lc [TEXT]` / `-la CODE ...` | List countries and ISO codes / list stations by country |
+| `--update-stations` | Update the local station directory now; use alone |
+| `--no-update` | Skip the automatic station directory update |
+| `-v` | Print version, platform, cache or network timings to stderr |
+| `-V` / `-h` | Show version / help |
 
-Choose one of `-c`, `-r`, `-j`. `-a` requires normal or compact METAR output. `-f` cannot be combined with `-c`. Use lookup modes separately from weather output modes.
+Choose one of `-c`, `-r`, `-j`. Use `-a` with normal or compact observations. Some stations have no TAF; use `-m` for these. Reporting frequency and service limits can reduce the number of observations returned.
 
-For earlier partial results, try `metar --stream DEL PVG BGGH`. The second batch starts one second after the first unless the service has already rejected the request or requested a cooldown. Each batch prints as it finishes. Total time can increase. The default uses one batch and preserves input order. For the smallest overview use `metar -c DEL PVG BGGH`.
-
-### Repeated queries and network delays
-
-`metar -v MUC FRA` and `metar -v FRA MUC` can share a cached response. The app honors the service's freshness limit and response age, capped at 60 seconds. `-v` shows the response age; `-a` shows the age of each observation. For a fresh network request use `metar --no-cache -v MUC FRA`. The station directory has its own `--no-update` switch.
-
-Only requested weather queries are saved under `metar/weather/` in the user cache. Expired reports are reused only after the server confirms they are unchanged (ETag/HTTP 304). Files older than a day are pruned on subsequent cache writes. Delete this directory to clear saved queries. Network diagnostics include DNS, connection, TLS, first-byte wait and download plus processing when applicable.
-
-```sh
-metar -s "new york"
-metar -lc Germany
-metar -la DE AT CH
-metar -n 10 -t 8 cdg FACT
-metar -f EDDM
-metar -c -a -w 300 MUC FRA BER
-metar -r -m -n 1 EDDM >> weather.log
-metar -r -m EDDM | grep -E 'Q[0-9]{4}'
-metar -j -m -n 1 EDDM
-```
-
-### Reading the full output
-
-METAR and TAF colors appear in interactive terminals. Forecast changes (`TEMPO`, `BECMG`, `PROB30`, `FM…`) are bold magenta. CAVOK is green; thunderstorms and heavy precipitation are red. Times and the entire remarks section starting at `RMK` are gray. If colors are missing, check `NO_COLOR` and `TERM`.
+## Reading the output
 
 | Group | Normal | Yellow | Red |
 |---|---|---|---|
-| Wind or gust, whichever is stronger | Blue below 20 kt | 20 to under 30 kt | 30 kt or higher |
+| Strongest wind or gust | Blue below 20 kt | 20 to under 30 kt | 30 kt or higher |
 | Temperature minus dew point | Plain above 2°C | Above 1°C through 2°C | 1°C or less |
 
-The same thresholds apply in compact mode. `MPS` and `KMH` are converted to knots for coloring only. These are visual cues, not operational limits.
+Colors are visual cues, not operational limits. Forecast changes are magenta, `CAVOK` green, thunderstorms and heavy precipitation red, and remarks gray. `WC` means wind chill, `HI` heat index and `RH` estimated relative humidity. Values appear when applicable and the necessary measurements are available.
 
-```text
-EDDM (MUC) Munich Airport (Munich), Germany DE (EU) 48.354 11.786
-METAR EDDM 281150Z 24008KT 9999 BKN022 04/02 Q1023 NOSIG [WC 1°C | RH 87%] [12 min]
-TAF EDDM 281100Z 2812/2918 24008KT 9999 BKN025
-    TEMPO 2812/2816 4000 -RA BKN012
-    BECMG 2818/2820 26012KT
-    PROB30 TEMPO 2902/2906 1200 BR
-    FM290800 27015G25KT CAVOK
+<details>
+<summary>Compact table and units</summary>
+
+Times are UTC. Wind retains its reported unit. Visibility is in metres or statute miles (`SM`); `9999` means at least 10 km. The table shows `CAVOK` with `9999` and only the first cloud layer or sky condition. `T/TD` is temperature/dew point in °C; `M` means below zero. Pressure is in hPa unless shown as an `A` group (`A2992` = 29.92 inHg). A dash means missing or unrecognized data.
+
+</details>
+
+## Refreshing data
+
+```sh
+metar -c -a -w 300 MUC FRA BER   # Refresh weather every five minutes
+metar --no-cache -v DEL PVG BGGH # Check live request timings
+metar --update-stations          # Refresh airport names and codes
 ```
 
-`WC` is wind chill (below 10°C with wind above 5 km/h). `HI` is heat index (at least 27°C, dew point at least 12°C and relative humidity at least 40%). `RH` is estimated relative humidity. Calculations with missing inputs are omitted. Normal terminal output highlights weather groups and ages of 90 minutes or more. Pipes, redirected files, raw and JSON output stay free of color codes.
+**Weather:** Matching requests can share a cached response for up to 60 seconds, even if you reorder the stations. Expired data needs server confirmation or a new download. `-v` shows response age; `-a` shows observation age. `--stream` starts a second batch after one second unless an early rejection or cooldown prevents it. Total time can increase.
 
-### Scripts and data availability
+**Station directory:** Searches work offline. Weather queries refresh the directory after 90 days. On failure, the last valid copy stays in use and automatic retries wait seven days. In your system's user cache, delete `metar/stations.json` to restore the bundled directory or `metar/weather/` to clear weather responses.
 
-JSON stations have `icaoId`, optional `metars` and optional `rawTaf`. Each observation includes `icaoId`, `obsTime` (Unix seconds), `temp`, `dewp`, `wspd` (knots) and `rawOb`. Missing measurements are `null`. With `-w`, each successful refresh emits a separate JSON line. Watch mode respects longer `Retry-After` delays and stops on HTTP 400, 403 or 404. Errors go to stderr. See the [Aviation Weather Center guidelines](https://aviationweather.gov/data/api/#api) for service limits.
+## Scripts
 
-Use `-c` or `-n 1` to request only the latest observation per station. `-f` queries the forecast endpoint directly. Multiple observations use `N + 2` hours to accommodate hourly stations. Irregular reporting, data availability and service limits can reduce the count. Some locations do not issue TAFs; use `-m` for observation-only stations.
+```sh
+metar -r -m -n 1 EDDM >> weather.log
+metar -j -m -n 1 MUC FRA
+```
 
-Exit codes for a single run: **0** success, **1** lookup, network, decoding or missing-report error (partial results may still appear), **2** invalid arguments. Diagnostics go to stderr.
+Raw output preserves messages. JSON returns an array of stations with `icaoId`, optional `metars` and optional `rawTaf`. Observations include `obsTime` (Unix seconds), `temp`, `dewp`, `wspd` (knots) and `rawOb`. Missing measurements are `null`.
 
-## Development and credits
+Watch mode emits one JSON line per successful refresh, honors longer `Retry-After` delays and stops on HTTP 400, 403 or 404. Diagnostics go to stderr. Exit codes: **0** success, **1** failed or incomplete results, **2** invalid arguments.
+
+## Build from source
+
+Run from the project root with Go 1.26 or newer. No external Go modules are required.
 
 ```sh
 go test ./...
 go vet ./...
+go build -trimpath -buildvcs=false -ldflags='-s -w' -o metar .
+./metar -V
 ```
 
-CI runs `go test -race ./...` and `go vet ./...` on Go 1.26 and the latest stable Go. Release builds use stable Go. CI checks formatting and runs `govulncheck` before builds, with an additional weekly scan. Dependabot checks Actions and Go modules monthly.
+Omit `-ldflags='-s -w'` for debugging. See [station maintenance](util/README.md) and the [build workflow](.github/workflows/build.yml).
 
-Tests use local fixtures and an HTTP test server. Maintainers can [refresh the bundled directory](util/README.md). When reporting a bug, include the command, version and relevant output.
+## Credits
 
-Original project © Jean-Luc Lacroix, [MIT license](LICENSE). Weather: NOAA Aviation Weather Center. Station data: [OurAirports](https://ourairports.com/data/) and [AviationWeather.gov](https://aviationweather.gov/data/api/).
+Fork of [esperlu/metar](https://github.com/esperlu/metar) by Jean-Luc Lacroix. [MIT license](LICENSE). Weather: [NOAA Aviation Weather Center](https://aviationweather.gov/data/api/). Station data: [OurAirports](https://ourairports.com/data/) and AviationWeather.gov.
 
-AI tools assisted with development, testing and documentation of this fork. Weather reports come from AviationWeather.gov.
+AI tools assisted with development, testing and documentation of this fork.

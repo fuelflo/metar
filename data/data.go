@@ -3,15 +3,16 @@ package data
 
 const Help = `Usage: metar [options] STATION ...
 Use IATA or ICAO codes in any case. Put options before station codes.
-Default: up to four METAR observations and one TAF forecast per station.
+Default: up to four METARs from the last four hours and one TAF per station.
 
 Weather
   -c              Latest METAR per station as a table
   --stream        Print two staggered batches as ready (order may change; no -j)
   --no-cache      Bypass the local weather cache (normally up to 60 seconds)
   -a              Show observation age in minutes (also with -c)
+  -e HHMM,...     Highlight TAF groups within +/-1h of each UTC time (alias --eta)
   -m / -f         Only observations / only forecasts
-  -n N            Maximum METARs per station (1..70, default 4)
+  -n N            Up to 1..70 METARs; latest only for 1, else N+2 hours (max 36h)
   -t N            Request timeout in seconds (1..60, default 10)
   -w N            Refresh after N seconds (60..86400; 0 runs once). Ctrl+C stops
   -r              Raw messages only
@@ -32,6 +33,7 @@ Choose one of -r, -c, -j. Use -a with normal or compact METAR output.
 WC = wind chill, HI = heat index, RH = relative humidity.
 
 Examples:
+  metar -f -e 0930,1645 MUC JFK
   metar -c -a eddm eddf eddb egll lfpg
   metar --stream del pvg bggh
   metar -n 10 tlv EGLL jfk ebbr

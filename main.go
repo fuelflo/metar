@@ -16,8 +16,9 @@ import (
 var version string
 
 type options struct {
+	etas                                                        []time.Time
 	cacheDir                                                    string
-	stream                                                      bool
+	stream, explicitCount                                       bool
 	n, timeout, wait                                            int
 	raw, compact, json, metarOnly, tafOnly, age, verbose, color bool
 }
@@ -36,6 +37,15 @@ func run() int {
 	flag.IntVar(&o.n, "n", 4, "report count")
 	flag.IntVar(&o.timeout, "t", 10, "timeout in seconds")
 	flag.IntVar(&o.wait, "w", 0, "refresh interval in seconds")
+	addETA := func(value string) error {
+		times, err := parseETAs(value, start)
+		if err == nil {
+			o.etas = append(o.etas, times...)
+		}
+		return err
+	}
+	flag.Func("e", "UTC times to highlight in all TAFs", addETA)
+	flag.Func("eta", "alias for -e", addETA)
 	flag.BoolVar(&o.raw, "r", false, "raw")
 	flag.BoolVar(&o.compact, "c", false, "compact")
 	flag.BoolVar(&o.json, "j", false, "JSON")
@@ -55,6 +65,11 @@ func run() int {
 	help := flag.Bool("h", false, "help")
 	flag.BoolVar(help, "help", false, "help")
 	flag.Parse()
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "n" {
+			o.explicitCount = true
+		}
+	})
 	if *help {
 		fmt.Print(data.Help)
 		return 0
@@ -82,6 +97,9 @@ func run() int {
 	}
 	if o.stream && (o.json || *search || *countries || *airports) {
 		return usageError("--stream requires text weather output")
+	}
+	if len(o.etas) > 0 && (o.raw || o.json || o.compact || o.metarOnly || *search || *countries || *airports) {
+		return usageError("-e requires normal TAF output or -f")
 	}
 	if o.n < 1 || o.n > 70 || o.timeout < 1 || o.timeout > 60 || o.wait != 0 && (o.wait < 60 || o.wait > 86400) {
 		return usageError("expected -n 1..70, -t 1..60 and -w 60..86400 (0 runs once)")

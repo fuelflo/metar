@@ -44,7 +44,7 @@ func TestWeather(t *testing.T) {
 	if !slices.Equal(ids, []string{"EDDM", "EGLL"}) || !slices.Equal(bad, []string{"UNKNOWN"}) {
 		t.Fatal(ids, bad)
 	}
-	rows, err := fetch(server.URL, ids, options{timeout: 2, n: 10})
+	rows, err := fetch(server.URL, ids, options{timeout: 2, n: 10, explicitCount: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,6 +70,29 @@ func TestWeather(t *testing.T) {
 	}
 	if err := show(options{n: 1, metarOnly: true, json: true}); err != nil || !json.Valid(out.Bytes()) || !strings.Contains(out.String(), `"temp":0,"dewp":null`) || strings.Contains(out.String(), "rawTaf") {
 		t.Fatal(out.String(), err)
+	}
+}
+
+func TestHistoryWindow(t *testing.T) {
+	for _, tc := range []struct {
+		count    int
+		explicit bool
+		want     string
+	}{
+		{4, false, "4"}, {4, true, "6"}, {1, true, ""},
+		{34, true, "36"}, {35, true, "36"}, {70, true, "36"},
+	} {
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if got := r.URL.Query().Get("hours"); got != tc.want {
+				t.Errorf("n=%d explicit=%t: hours=%q, want %q", tc.count, tc.explicit, got, tc.want)
+			}
+			w.WriteHeader(http.StatusNoContent)
+		}))
+		_, err := fetch(s.URL, []string{"EDDM"}, options{n: tc.count, explicitCount: tc.explicit, timeout: 2})
+		s.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

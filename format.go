@@ -274,7 +274,7 @@ func displayBatch(out, diag io.Writer, ids []string, info map[string]string, row
 			if !o.raw {
 				taf = formatTAF(taf)
 				if o.color {
-					taf = colorReport(taf, s.ID)
+					taf = colorTAF(taf, s.ID, o.etas, now)
 				}
 			}
 			fmt.Fprintln(out, taf)

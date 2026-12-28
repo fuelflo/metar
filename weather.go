@@ -98,7 +98,11 @@ func requestWeather(base string, ids []string, o options, diag io.Writer) ([]rep
 	} else {
 		// Without hours the service returns only the latest observation.
 		if o.n > 1 {
-			q.Set("hours", strconv.Itoa(o.n+2))
+			hours := 4
+			if o.explicitCount {
+				hours = min(o.n+2, 36)
+			}
+			q.Set("hours", strconv.Itoa(hours))
 		}
 		if !o.metarOnly {
 			q.Set("taf", "true")

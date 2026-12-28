@@ -1,3 +1,9 @@
+### 2026-12-28 (v2.10.0, fork)
+
+* Highlight TAF groups in light blue-gray within one hour of each departure or arrival time. Try `metar -f -e 0930,1645 MUC JFK`. The same times apply to every station.
+* `-e` (also `--eta`) accepts UTC times in `HHMM` or `HH:MM` format, with an optional `Z`. Earlier clock times refer to tomorrow. Watch mode keeps the selected times fixed.
+* Reduce default METAR history from six to four hours and cap explicit history requests at 36 hours. The default output still shows up to four observations per station.
+
 ### 2026-12-28 (v2.9.0, fork)
 
 * Reuse matching weather queries for up to 60 seconds when the service permits. Station order no longer changes the cache key. Use `--no-cache` to force a network request.
