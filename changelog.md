@@ -1,3 +1,15 @@
+### 2026-12-28 (v2.7.0, fork)
+* Highlight TAF changes, time periods, weather and temperatures in interactive terminals. Preserve plain and raw output.
+* Refresh the bundled directory to 9,126 entries across 249 countries and territories using OurAirports and AviationWeather.gov.
+* Add `--update-stations` and `--no-update`. Weather requests refresh the user cache after 90 days; failed automatic attempts retry after seven days.
+* Replace the hard-coded source rewrite with validated JSON snapshots. Add tests for all Go packages and revise the user guide.
+
+### 2026-12-28 (v2.6.0, fork)
+* Add compact latest observations, optional age, terminal colors, multiline TAFs and labeled weather factors.
+* Add JSON, watch mode and version output. Move optional timings to stderr. Keep raw output clean.
+* Resolve aliases before deduplication, retain input order, sort observations and lookup results, extend history for hourly stations and report missing data with nonzero exit status.
+* Split the Go sources, embed VERSION, add offline tests and build six downloadable GitHub Actions artifacts.
+
 ### 2025-10-27 (v2.5.0)
 * Fixed the "Page Not Found" error caused by changes in the new AviationWeather.gov API.
 * The new API discontinued support for the CSV file format — switched to JSON and refactored the code accordingly.

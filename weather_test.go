@@ -1,0 +1,103 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"metar/data"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestWeather(t *testing.T) {
+	fixture, err := os.ReadFile("testdata/metar.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if q.Get("ids") != "EDDM,EGLL" || q.Get("hours") != "12" || q.Get("taf") != "true" || q.Get("format") != "json" {
+			t.Errorf("bad query: %s", r.URL)
+		}
+		w.Write(fixture)
+	}))
+	defer server.Close()
+	c, err := data.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	db := loadAirports(c)
+	ids, bad := db.resolve([]string{"muc", "EDDM", "lhr", "MUC", "unknown"})
+	if !slices.Equal(ids, []string{"EDDM", "EGLL"}) || !slices.Equal(bad, []string{"UNKNOWN"}) {
+		t.Fatal(ids, bad)
+	}
+	rows, err := fetch(server.URL, ids, options{timeout: 2, n: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Unix(1798466520, 0)
+	var out, diag bytes.Buffer
+	show := func(o options) error {
+		out.Reset()
+		diag.Reset()
+		return display(&out, &diag, ids, db.info, rows, o, now)
+	}
+	if err := show(options{n: 1, age: true}); err == nil || !strings.Contains(diag.String(), "EGLL: No TAF") || !strings.Contains(out.String(), "[WC 4°C | RH 87%] [12 min]") || strings.Contains(out.String(), "older") {
+		t.Fatal(out.String(), diag.String())
+	}
+	if err := show(options{n: 1, metarOnly: true, compact: true}); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 3 || strings.Join(strings.Fields(lines[1]), " ") != "EDDM 1350Z 26018G28KT 9999 SCT016 08/06 1017" || !strings.Contains(lines[2], "CAVOK") {
+		t.Fatal(lines)
+	}
+	if err := show(options{n: 1, metarOnly: true, raw: true}); err != nil || out.String() != rows[1].Raw+"\n"+rows[0].Raw+"\n" {
+		t.Fatal(out.String(), err)
+	}
+	if err := show(options{n: 1, metarOnly: true, json: true}); err != nil || !json.Valid(out.Bytes()) || !strings.Contains(out.String(), `"temp":0,"dewp":null`) || strings.Contains(out.String(), "rawTaf") {
+		t.Fatal(out.String(), err)
+	}
+}
+
+func TestHTTPFailures(t *testing.T) {
+	for _, status := range []int{204, 429, 500, 200} {
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(status); fmt.Fprint(w, "invalid") }))
+		rows, err := fetch(s.URL, []string{"EDDM"}, options{timeout: 2, n: 1})
+		s.Close()
+		if len(rows) != 0 || (err == nil) != (status == 204) {
+			t.Errorf("status %d: %v", status, err)
+		}
+	}
+}
+
+func TestFormatting(t *testing.T) {
+	raw := "TAF EDDM CAVOK PROB30 TEMPO RA BECMG BR FM290800 CAVOK"
+	var buf bytes.Buffer
+	for _, rawMode := range []bool{false, true} {
+		buf.Reset()
+		err := display(&buf, &buf, []string{"EDDM"}, nil, []report{{ID: "EDDM", TAF: raw}}, options{tafOnly: true, color: true, raw: rawMode}, time.Time{})
+		if err != nil || rawMode && buf.String() != raw+"\n" || !rawMode && (!strings.Contains(buf.String(), "\033[1;35mTEMPO") || !strings.Contains(buf.String(), "\033[32mCAVOK")) {
+			t.Fatal(buf.String(), err)
+		}
+	}
+	if got := formatTAF(raw); got != "TAF EDDM CAVOK\n    PROB30 TEMPO RA\n    BECMG BR\n    FM290800 CAVOK" {
+		t.Error(got)
+	}
+	r := report{ID: "EDDM", Raw: "EDDM  281200Z 26008KT 0800 +TSRA M01/M02 Q1012"}
+	if got := observation(r, options{}, time.Time{}); got != r.Raw {
+		t.Error(got)
+	}
+	if got := observation(r, options{color: true}, time.Time{}); !strings.Contains(got, "\x1b[31m+TSRA") || !strings.Contains(got, "\x1b[1;36mEDDM") {
+		t.Error(got)
+	}
+	t.Setenv("NO_COLOR", "")
+	if useColor(false) {
+		t.Fatal("NO_COLOR ignored")
+	}
+}

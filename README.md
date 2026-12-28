@@ -1,136 +1,172 @@
 # metar
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Go](https://img.shields.io/badge/Go-1.24.4%2B-00ADD8?logo=go&logoColor=white)](go.mod)
+[![Platforms](https://img.shields.io/badge/Linux%20%7C%20macOS%20%7C%20Windows-amd64%20%2B%20arm64-blue)](.github/workflows/build.yml)
+[![Weather](https://img.shields.io/badge/weather-NOAA-005EA8)](https://aviationweather.gov/)
 
-This Go program is a console (terminal) application that retrieves aviation METARs and TAFs for a given list of airports and other weather stations. Special care has been taken to optimize execution speed by using goroutines for concurrent data retrieval of METARs and TAFs.
+**Check airport weather from your terminal.** Enter an airport code like `MUC` or `EDDM` to see recent observations (METAR) and the airport forecast (TAF). One executable, no account or API key. This is a fork of [esperlu/metar](https://github.com/esperlu/metar).
 
-In addition to the METAR messages, the program computes the wind chill factor, heat index, and relative humidity when applicable.
+[Download](#download-a-build) · [Examples](#try-it) · [Update stations](#update-stations) · [All options](#usage) · [Changes](changelog.md)
 
-## Options
-
-
-```
-  -n  <n>         Set the number of METARs to print per station. N: 1 to 70
-  -s  <string>    Search for an airport by IATA/ICAO code
-  -lc <string>    List all countries with their ISO code (<string> may be empty)
-  -la <string>    List all airports in one or more countries (ISO country codes)
-  -t  <t>         Set connection timeout. T: 1 to 10
-  -r              Print raw data without additional factors
-  -m              METARs only (mutually exclusive with -f)
-  -f              TAFs only (mutually exclusive with -m)
-  -h              Show this help screen
-```
-
-
-## Retrieve messages for a list of stations (IATA or ICAO codes)
+## Try it
 
 ```sh
-$ metar cdg FACT
-```
-(Case insensitive)
-
-Example output:
-
-```
-LFPG (CDG) Charles de Gaulle International Airport (Paris), France FR (EU)
-LFPG 060600Z 03003KT CAVOK 19/10 Q1017 NOSIG [19 19 56%]
-LFPG 060530Z 02004KT CAVOK 17/09 Q1017 NOSIG [17 17 59%]
-LFPG 060500Z 02006KT CAVOK 17/09 Q1017 NOSIG [17 17 59%]
-LFPG 060430Z 03005KT CAVOK 16/09 Q1017 NOSIG [16 16 63%]
-TAF 060500Z 0606/0712 04005KT CAVOK TX36/0712Z TN17/0606Z
-
-FACT (CPT) Cape Town International Airport (Cape Town), South Africa ZA (AF)
-FACT 060600Z VRB02KT 9999 FEW030 BKN045 07/06 Q1030 NOSIG [7 7 93%]
-FACT 060500Z VRB01KT 9999 -RA FEW035 BKN045 07/06 Q1030 NOSIG [7 7 93%]
-FACT 060400Z 05004KT 9999 FEW035 BKN050 06/05 Q1029 NOSIG [5 6 93%]
-TAF 060400Z 0606/0712 03005KT 9999 SCT020 BKN030 TX17/0712Z TN08/0706Z FM061300 18013KT CAVOK FM062300 VRB03KT CAVOK
-
-
+metar -s munich          # Find an airport code, even offline
+metar MUC                # Observations and forecast
+metar -f MUC             # Just the forecast
+metar -c -a MUC FRA BER  # Compare airports and check observation age
 ```
 
-
-At the end of each METAR, the three values in brackets are the computed:  
-```[ wind chill factor | heat index | relative humidity % ]```
-
-
-## Find the IATA/ICAO airport code for an airport
+For a quick comparison across five airports:
 
 ```sh
-$ metar -s munich
-$ metar -s "new york"
+metar -c -a eddm eddf eddb egll lfpg
 ```
 
+Example snapshot:
 
-## List ISO country codes
+```text
+ICAO  TIME   WIND            VIS        CLOUDS     T/TD     QNH   AGE
+EDDM  1350Z  26018G28KT      9999       SCT016     08/06    1017   31m
+EDDF  1350Z  26014KT         9999       FEW033     11/06    1017   31m
+EDDB  1350Z  29016KT         9999       SCT021     09/06    1007   31m
+EGLL  1350Z  28013KT         9999       NCD        11/03    1022   31m
+LFPG  1400Z  28010KT         9999       SCT036     11/08    1023   21m
+```
+
+The table shows the latest observation per station. Time is UTC. Wind and visibility retain their reported units (four digits for metres, `SM` for statute miles). `9999` means at least 10 km. `CAVOK` is shown with `9999`. CLOUDS shows the first reported layer or sky condition. T/TD is temperature/dew point in °C; `M` indicates a negative value. Pressure is in hPa unless the original `A` group is shown (e.g. `A2992` = 29.92 inHg). A dash indicates an absent or unrecognized group. Use the full report for other layers, weather and trends.
+
+## Download a build
+
+1. Sign in to GitHub. Open **Actions → Build metar** in this fork and select a successful run from a branch you trust.
+2. Scroll to **Artifacts**. Choose `linux`, `darwin` (macOS) or `windows`, then `amd64` (Intel/AMD x64) or `arm64` (Apple Silicon and other ARM64 devices).
+3. Extract the ZIP. It contains the executable, the license and `SHA256SUMS`. Open a terminal in that folder. Check the file before renaming it.
+
+**Linux** (example for x64):
 
 ```sh
-$ metar -lc
-$ metar -lc africa
+sha256sum -c SHA256SUMS
+mv metar-*-linux-amd64 metar
+chmod +x metar
+./metar -h
 ```
 
-
-## List all airports in specified countries using ISO country codes
+**macOS** (example for Apple Silicon):
 
 ```sh
-$ metar -la fr
-$ metar -la it pt es uk
+shasum -a 256 -c SHA256SUMS
+mv metar-*-darwin-arm64 metar
+chmod +x metar
+./metar -h
 ```
 
-## Help screen
+**Windows PowerShell** (example for x64): compare the printed hash with the one in `SHA256SUMS` before running the file.
+
+```powershell
+Get-FileHash .\metar-*-windows-amd64.exe -Algorithm SHA256
+Get-Content .\SHA256SUMS
+Rename-Item .\metar-*-windows-amd64.exe metar.exe
+.\metar.exe -h
+```
+
+Use `./metar` (Windows: `.\metar.exe`) in the examples until you put the executable on your `PATH`. Workflow downloads are unsigned and expire after GitHub's retention period.
+
+## Update stations
+
+The app includes an offline directory of airports and weather stations. A weather request checks its age at startup. Once it is 90 days old, the app downloads a fresh copy from OurAirports and AviationWeather.gov. This can delay that request. If the update fails, the last valid directory stays in use and automatic retries wait seven days. Searches never trigger a download.
 
 ```sh
-$ metar -h
+metar --update-stations  # Update now and print the local file location
+metar --no-update MUC    # Fetch weather without updating the directory
 ```
 
-## Installation
+Updates are stored in your operating system's user cache under `metar/stations.json`. No rebuild is needed. Deleting that file restores the bundled directory. This updates station names and codes only. `-w 300` refreshes **weather** every five minutes. A directory entry does not guarantee current observations or a forecast.
 
+## Run from source
 
-You will need to compile the sources using the Go tools. Follow this [how-to](https://go.dev/doc/tutorial/compile-install) to get started. Compilation is lightning fast, and [cross-compilation](http://dave.cheney.net/2015/08/22/cross-compilation-with-go-1-5) is easy.
+With Go 1.24.4 or newer, run these commands in the directory containing `go.mod`:
 
-### Install the latest Go for your platform
+```sh
+go run -buildvcs=false . -s munich
+go run -buildvcs=false . -n 1 MUC
+go build -buildvcs=false -o metar .
+./metar -V
+```
 
-* Easy way: install the [latest version binaries](https://golang.org/dl/) or use your distro's package manager (may not always be the latest version)
-* Advanced: [compile Go from source](https://golang.org/doc/install/source)
+Build the whole package (`.`). Airport and country searches work offline. Weather requests require outbound HTTPS to `aviationweather.gov`.
 
-### Get this metar repository
+## Usage
 
-1. Run the following command to install the metar repo in the directory defined by your `GOPATH` environment variable:
-  ```sh
-  go get github.com/esperlu/metar
-  ```
-2. Navigate to the local sources: `<GOPATH>/src/github.com/esperlu/metar`
-3. Try it out: run the following command to get the METAR weather reports for Brussels (BRU, BE) and New York (JFK, US):
-  ```sh
-  go run metar.go bru jfk
-  ```
-4. If successful, compile the metar sources and data:
-   * To compile the binary and save it in the current directory:
-    ```sh
-    go build metar.go
-    ```
-   * To compile the binary and install it in the binary folder defined by the `GOBIN` environment variable:
-    ```sh
-    go install metar.go
-    ```
-    This will make the binary accessible and executable system-wide.
+`metar [options] STATION ...` — put options before station names. Case is ignored. `metar muc eddm MUC` requests Munich once. Stations retain their first input position. One request fetches the selected stations together; reports are sorted newest first. By default the program displays up to four METARs and one TAF per station.
 
+| Option | Effect |
+|---|---|
+| `-c` | Compact table, latest METAR only; overrides `-n` |
+| `-a` | Age in minutes from `obsTime`, in normal or compact METAR output |
+| `-n N` | Up to 1–70 METARs per station (default 4) |
+| `-m` / `-f` | Only METARs / only forecasts; mutually exclusive |
+| `-r` | Raw messages, without headers, colors, calculations or TAF wrapping |
+| `-j` | One JSON array per successful request |
+| `-t N` | Request timeout in seconds (1–10; default 4) |
+| `-w N` | Wait 1–86400 seconds after each attempt and repeat; 0 runs once. Stop with Ctrl+C |
+| `-v` | Timing diagnostics on stderr |
+| `-V` | Print the embedded `VERSION` |
+| `--no-color` | Disable terminal colors. Setting `NO_COLOR` also works |
+| `--update-stations` | Download the station directory now; use alone |
+| `--no-update` | Skip automatic station updates for this run |
+| `-s TEXT` | Search airport records by name or code |
+| `-lc [TEXT]` | List or filter countries and ISO codes |
+| `-la CODE ...` | List airports by ISO country code |
+| `-h` | Show help |
 
-## Utilities
+Choose one of `-c`, `-r`, `-j`. `-a` requires normal or compact METAR output. `-f` cannot be combined with `-c`. Use lookup modes separately from weather output modes.
 
-The airport list and METAR stations list are hardcoded for speed. However, these lists are subject to change. To update the lists, run the `updateStations.go` program in the `util` directory. Then recompile the main program `metar.go` to hardcode the updated lists.
+```sh
+metar -s "new york"
+metar -lc Germany
+metar -la DE AT CH
+metar -n 10 -t 8 cdg FACT
+metar -f EDDM
+metar -c -a -w 300 MUC FRA BER
+metar -r -m -n 1 EDDM >> weather.log
+metar -r -m EDDM | grep -E 'Q[0-9]{4}'
+metar -j -m -n 1 EDDM
+```
 
+### Reading the full output
 
+METAR and TAF colors appear in interactive terminals. Forecast changes (`TEMPO`, `BECMG`, `PROB30`, `FM…`) are bold magenta. Wind is blue, CAVOK green, thunderstorms and heavy precipitation red. Times are gray. If colors are missing, check `NO_COLOR` and `TERM`.
 
-## Bug report
+```text
+EDDM (MUC) Munich Airport (Munich), Germany DE (EU) 48.354 11.786
+METAR EDDM 281150Z 24008KT 9999 BKN022 04/02 Q1023 NOSIG [WC 1°C | RH 87%] [12 min]
+TAF EDDM 281100Z 2812/2918 24008KT 9999 BKN025
+    TEMPO 2812/2816 4000 -RA BKN012
+    BECMG 2818/2820 26012KT
+    PROB30 TEMPO 2902/2906 1200 BR
+    FM290800 27015G25KT CAVOK
+```
 
-Rough edges are not excluded. Please [report any bugs](https://github.com/esperlu/metar/issues).
+`WC` is wind chill (below 10°C with wind above 5 km/h). `HI` is heat index (at least 27°C, dew point at least 12°C and relative humidity at least 40%). `RH` is estimated relative humidity. Calculations with missing inputs are omitted. Normal terminal output highlights weather groups and ages of 90 minutes or more. Pipes, redirected files, raw and JSON output stay free of color codes.
 
+### Scripts and data availability
 
-## Credits
+JSON stations have `icaoId`, optional `metars` and optional `rawTaf`. Each observation includes `icaoId`, `obsTime` (Unix seconds), `temp`, `dewp`, `wspd` (knots) and `rawOb`. Missing measurements are `null`. With `-w`, each successful refresh emits a separate JSON line. Failed requests are reported on stderr and retried after the interval.
 
-METAR weather messages are retrieved from NOAA's aviationweather.gov in real time.
-METAR stations list and names are compiled from:
-* [aviationweather.gov](https://aviationweather.gov/data/cache/metars.cache.csv.gz)
-* [ourairports.com](https://ourairports.com/data/airports.csv)
+The query covers `N + 2` hours to accommodate hourly stations. Irregular reporting, data availability and service limits can reduce the count. Forecasts come from the combined METAR endpoint, including in `-f` mode. Some locations do not issue TAFs; use `-m` for observation-only stations.
 
-----
-#### (c) Jean-Luc Lacroix
+Exit codes for a single run: **0** success, **1** lookup, network, decoding or missing-report error (partial results may still appear), **2** invalid arguments. Diagnostics go to stderr.
+
+## Development and credits
+
+```sh
+go test ./...
+go vet ./...
+```
+
+Tests use local fixtures and an HTTP test server. Maintainers can [refresh the bundled directory](util/README.md). When reporting a bug, include the command, version and relevant output.
+
+Original project © Jean-Luc Lacroix, [MIT license](LICENSE). Weather: NOAA Aviation Weather Center. Station data: [OurAirports](https://ourairports.com/data/) and [AviationWeather.gov](https://aviationweather.gov/data/api/).
+
+AI tools assisted with development, testing and documentation of this fork. Weather reports come from AviationWeather.gov.

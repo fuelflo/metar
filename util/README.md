@@ -1,22 +1,13 @@
-## UTIL: update METAR stations
-`updateStations.go` updates the METAR stations list.
+# Refresh the bundled station directory
 
-It combines lists from [aviationweather.gov](https://aviationweather.gov/data/api/) and [ourairports.com](https://ourairports.com/data/) web sites.
+Users can run `metar --update-stations`. This updates only the per-user cache.
 
-Change the `dataFile` variable to the actual path where your `data.go` file lives, typically `path/to/the/metar/data/data.go`. The program will insert the updated data into `data.go`
+Maintainers can replace the snapshot included in future builds. From the module root:
 
-```
-const (
-	// CAUTION ! Change dataFile path to where this data.go lives
-	dataFile     string = "/home/jeanluc/golang/src/jeanluc/metarDEV/data/data.go"
-	airportsURL  string = "https://davidmegginson.github.io/ourairports-data/airports.csv"
-	countriesURL string = "https://davidmegginson.github.io/ourairports-data/countries.csv"
-
-	// List all airports (NOT recommended - large file). `false` : only take medium and large size airports
-	listAllAirports bool = true
-)
+```sh
+go run -buildvcs=false ./util
+go test -buildvcs=false ./...
+go vet -buildvcs=false ./...
 ```
 
-Once updated, you will need to recompile or run `metar.go` to hardcode the updated stations into the metar binary.
-
-__Warning__: do not change the var declaration `var CountryList` in `data.go` as it works as a marker for this program.
+The tool reads medium and large airports and countries from OurAirports, then adds NOAA METAR stations with usable coordinates and a known country. OurAirports takes precedence for duplicate IATA codes. The tool validates the catalog, writes a temporary file and renames it to `data/stations.json`. Review the changes before shipping a build. No Go source is generated.
