@@ -80,7 +80,9 @@ Rename-Item .\metar-*-windows-amd64.exe metar.exe
 
 ## Options
 
-`metar [options] STATION ...` accepts IATA and ICAO codes in any case. Put options first. `MUC`, `muc` and `EDDM` resolve to the same airport and are queried once. By default, stations appear in input order with up to four observations from the last four hours, newest first, and one forecast.
+`metar [options] STATION ...` accepts IATA and ICAO codes in any case. Put options first. `MUC`, `muc` and `EDDM` resolve to the same airport and are queried once. By default, each station shows up to four observations from the last four hours, newest first, and one forecast.
+
+Normal and compact output split multiple stations into two batches. After 250 ms, a temporary terminal message lists pending stations. If the second batch arrives first, metar waits up to 300 ms for the first to preserve input order. After that it prints the ready batch. Use `--no-stream` for guaranteed order. Raw and JSON output keep input order by default and omit the waiting message.
 
 | Option | What it does |
 |---|---|
@@ -91,7 +93,8 @@ Rename-Item .\metar-*-windows-amd64.exe metar.exe
 | `-n N` | Up to 1–70 observations per station. `1` requests only the latest; higher values search `N + 2` hours, capped at 36 hours |
 | `-w N` | Refresh after 60–86400 seconds; `0` runs once. Stop with Ctrl+C |
 | `-t N` | Request timeout in seconds (1–60, default 10) |
-| `--stream` | Print two staggered batches as they finish. Order may change; unavailable with `-j` |
+| `--stream` | Stream two batches (default for normal and compact output, optional with `-r`, unavailable with `-j`) |
+| `--no-stream` | Fetch all stations together and preserve input order |
 | `-r` / `-j` | Raw messages / JSON array |
 | `--no-color` | Disable colors, as does setting `NO_COLOR` |
 | `--no-cache` | Bypass the local weather cache |
@@ -128,7 +131,7 @@ metar --no-cache -v DEL PVG BGGH # Check live request timings
 metar --update-stations          # Refresh airport names and codes
 ```
 
-**Weather:** Matching requests can share a cached response for up to 60 seconds, even if you reorder the stations. Expired data needs server confirmation or a new download. `-v` shows response age; `-a` shows observation age. `--stream` starts a second batch after one second unless an early rejection or cooldown prevents it. Total time can increase.
+**Weather:** Matching batches can share a cached response for up to 60 seconds, even if you reorder stations within a batch. Expired data needs server confirmation or a new download. `-v` shows response age; `-a` shows observation age. Both cache checks start immediately. When both batches need a download, the second starts after 650 ms unless an early rejection or cooldown prevents it. Streaming can show results sooner but may increase total time.
 
 **Station directory:** Searches work offline. Weather queries refresh the directory after 90 days. On failure, the last valid copy stays in use and automatic retries wait seven days. In your system's user cache, delete `metar/stations.json` to restore the bundled directory or `metar/weather/` to clear weather responses.
 

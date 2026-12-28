@@ -133,6 +133,35 @@ func TestSelectedAirports(t *testing.T) {
 	}
 }
 
+func TestStreamingOrderAndProgress(t *testing.T) {
+	second := make(chan struct{})
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id := r.URL.Query().Get("ids")
+		if id == "EDDM" {
+			select {
+			case <-second:
+			case <-r.Context().Done():
+				return
+			}
+			time.Sleep(50 * time.Millisecond)
+		} else {
+			close(second)
+		}
+		json.NewEncoder(w).Encode([]report{{ID: id, Raw: id + " 281200Z CAVOK"}})
+	}))
+	defer s.Close()
+	var out, diag bytes.Buffer
+	o := options{stream: true, progress: true, compact: true, metarOnly: true, n: 1, timeout: 3}
+	err := printWeather(s.URL, []string{"EDDM", "EGLL"}, nil, o, &out, &diag)
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if err != nil || len(lines) != 3 || !strings.HasPrefix(lines[1], "EDDM") || !strings.HasPrefix(lines[2], "EGLL") {
+		t.Fatal(err, out.String())
+	}
+	if !strings.Contains(diag.String(), "Waiting for weather: EDDM, EGLL...") || !strings.HasSuffix(diag.String(), "\r\x1b[2K") {
+		t.Fatalf("progress: %q", diag.String())
+	}
+}
+
 func TestStreamingFirstOutput(t *testing.T) {
 	for _, fail := range []bool{false, true} {
 		release := make(chan struct{})

@@ -14,8 +14,12 @@ import (
 
 func useColor(disabled bool) bool {
 	_, no := os.LookupEnv("NO_COLOR")
-	st, err := os.Stdout.Stat()
-	return !disabled && !no && os.Getenv("TERM") != "dumb" && err == nil && st.Mode()&os.ModeCharDevice != 0
+	return !disabled && !no && terminal(os.Stdout)
+}
+
+func terminal(f *os.File) bool {
+	st, err := f.Stat()
+	return os.Getenv("TERM") != "dumb" && err == nil && st.Mode()&os.ModeCharDevice != 0
 }
 
 func paint(enabled bool, code, text string) string {

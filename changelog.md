@@ -1,3 +1,9 @@
+### 2026-12-28 (v2.11.0, fork)
+
+* Stream multi-station text and compact output by default. Give the first batch 300 ms to catch up before printing out of order. Use `--no-stream` for a single ordered request.
+* Show pending stations after 250 ms in interactive terminals. Keep raw and JSON output ordered by default.
+* Check both batches for cached weather immediately. When both need a download, start the second after 650 ms. Streaming can show results earlier, though total time may increase.
+
 ### 2026-12-28 (v2.10.0, fork)
 
 * Highlight TAF groups in light blue-gray within one hour of each departure or arrival time. Try `metar -f -e 0930,1645 MUC JFK`. The same times apply to every station.

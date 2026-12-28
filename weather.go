@@ -17,63 +17,144 @@ import (
 
 const endpoint = "https://aviationweather.gov/api/data/metar"
 
-// Keep the normal request batched. Streaming trades input order for earlier
-// output, with a fixed two-request limit regardless of the number of stations.
+const (
+	requestSpacing = 650 * time.Millisecond
+	orderGrace     = 300 * time.Millisecond
+	waitNotice     = 250 * time.Millisecond
+)
+
+// Only the coordinator writes to the terminal, including verbose diagnostics.
 func printWeather(base string, ids []string, info map[string]string, o options, out, diag io.Writer) error {
-	if !o.stream || len(ids) < 2 {
-		rows, err := requestWeather(base, ids, o, diag)
-		if err != nil {
-			return err
-		}
-		return display(out, diag, ids, info, rows, o, time.Now())
+	parts := [][]string{ids}
+	if o.stream && len(ids) > 1 && !o.json {
+		mid := len(ids) / 2
+		parts = [][]string{ids[:mid], ids[mid:]}
 	}
 	type batch struct {
-		ids  []string
-		rows []report
-		err  error
-		log  string
+		network bool
+		index   int
+		rows    []report
+		err     error
+		log     string
 	}
-	results := make(chan batch, 2)
-	mid := len(ids) / 2
-	start := func(part []string) {
+	results := make(chan batch, len(parts))
+	// Cache lookups run immediately. Only a second network request waits.
+	gate := make(chan struct{})
+	cancel := make(chan struct{})
+	defer close(cancel)
+	for i, part := range parts {
 		go func() {
 			var log strings.Builder
-			rows, err := requestWeather(base, part, o, &log)
-			results <- batch{part, rows, err, log.String()}
+			var network bool
+			wait := func() bool { network = true; return true }
+			if i == 1 {
+				wait = func() bool {
+					select {
+					case <-gate:
+						network = true
+						return true
+					case <-cancel:
+						return false
+					}
+				}
+			}
+			rows, err := fetchBatch(base, part, o, &log, wait)
+			results <- batch{network, i, rows, err, log.String()}
 		}()
 	}
-	start(ids[:mid])
-	// Space request starts by one second. An early rejection cancels the second.
-	timer := time.NewTimer(time.Second)
-	defer timer.Stop()
-	next := timer.C
+	var next <-chan time.Time
+	if len(parts) == 2 {
+		next = time.After(requestSpacing)
+	}
+	notice := time.NewTimer(waitNotice)
+	defer notice.Stop()
+	var grace <-chan time.Time
+	var held *batch
+	var done [2]bool
+	showing := false
+	clear := func() {
+		if showing {
+			fmt.Fprint(diag, "\r\x1b[2K")
+			showing = false
+		}
+	}
+	defer clear()
+	show := func() {
+		var pending []string
+		for i, part := range parts {
+			if !done[i] {
+				pending = append(pending, part...)
+			}
+		}
+		if len(pending) > 0 {
+			label := strings.Join(pending[:min(4, len(pending))], ", ")
+			if len(pending) > 4 {
+				label += fmt.Sprintf(" +%d", len(pending)-4)
+			}
+			fmt.Fprintf(diag, "\rWaiting for weather: %s...", label)
+			showing = true
+		}
+	}
 	var failures []error
 	header := true
-	for received := 0; received < 2; {
-		var b batch
-		select {
-		case <-next:
-			start(ids[mid:])
-			next = nil
-			continue
-		case b = <-results:
-			received++
-		}
+	emit := func(b batch) {
+		part := parts[b.index]
 		if b.log != "" {
 			fmt.Fprint(diag, b.log)
 		}
 		if b.err != nil {
-			failures = append(failures, fmt.Errorf("%s: %w", strings.Join(b.ids, ", "), b.err))
-			var service *serviceError
-			if next != nil && errors.As(b.err, &service) && (service.stop || service.delay > 0) {
-				break
-			}
-			continue
+			failures = append(failures, fmt.Errorf("%s: %w", strings.Join(part, ", "), b.err))
+			return
 		}
-		err := displayBatch(out, diag, b.ids, info, b.rows, o, time.Now(), header)
+		err := displayBatch(out, diag, part, info, b.rows, o, time.Now(), header)
 		header = false
 		if err != nil {
 			failures = append(failures, err)
+		}
+	}
+	waiting := false
+	for remaining := len(parts); remaining > 0; {
+		select {
+		case <-notice.C:
+			waiting = o.progress
+		case <-next:
+			close(gate)
+			next = nil
+			continue
+		case <-grace:
+			clear()
+			emit(*held)
+			held = nil
+			grace = nil
+		case b := <-results:
+			clear()
+			done[b.index] = true
+			remaining--
+			if b.index == 1 && !done[0] && b.err == nil {
+				held = &b
+				grace = time.After(orderGrace)
+			} else {
+				emit(b)
+				if held != nil {
+					emit(*held)
+					held = nil
+					grace = nil
+				}
+			}
+			var service *serviceError
+			if b.index == 0 && next != nil && remaining > 0 {
+				if errors.As(b.err, &service) && (service.stop || service.delay > 0) {
+					return errors.Join(failures...)
+				}
+				// A cache hit needs no gap before the only network request.
+				if !b.network {
+					close(gate)
+					next = nil
+				}
+			}
+		}
+		if waiting && remaining > 0 {
+			show()
 		}
 	}
 	return errors.Join(failures...)
@@ -90,6 +171,10 @@ type report struct {
 }
 
 func requestWeather(base string, ids []string, o options, diag io.Writer) ([]report, error) {
+	return fetchBatch(base, ids, o, diag, nil)
+}
+
+func fetchBatch(base string, ids []string, o options, diag io.Writer, wait func() bool) ([]report, error) {
 	ordered := slices.Clone(ids)
 	sort.Strings(ordered)
 	q := url.Values{"ids": {strings.Join(ordered, ",")}, "format": {"json"}}
@@ -123,6 +208,9 @@ func requestWeather(base string, ids []string, o options, diag io.Writer) ([]rep
 			fmt.Fprintf(diag, "Local cache (response age %s)\n", time.Since(cached.Origin).Round(time.Second))
 		}
 		return cached.Rows, nil
+	}
+	if wait != nil && !wait() {
+		return nil, errors.New("request canceled")
 	}
 	if cached.ETag != "" {
 		req.Header.Set("If-None-Match", cached.ETag)

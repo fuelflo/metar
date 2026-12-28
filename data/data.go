@@ -7,7 +7,8 @@ Default: up to four METARs from the last four hours and one TAF per station.
 
 Weather
   -c              Latest METAR per station as a table
-  --stream        Print two staggered batches as ready (order may change; no -j)
+  --stream        Stream two batches (default for normal and compact output)
+  --no-stream     Fetch all stations together in input order
   --no-cache      Bypass the local weather cache (normally up to 60 seconds)
   -a              Show observation age in minutes (also with -c)
   -e HHMM,...     Highlight TAF groups within +/-1h of each UTC time (alias --eta)
@@ -35,7 +36,7 @@ WC = wind chill, HI = heat index, RH = relative humidity.
 Examples:
   metar -f -e 0930,1645 MUC JFK
   metar -c -a eddm eddf eddb egll lfpg
-  metar --stream del pvg bggh
+  metar --no-stream del pvg bggh
   metar -n 10 tlv EGLL jfk ebbr
   metar -r -n 10 tlv lhr
   metar -t 5 -n 10 tlv lhr

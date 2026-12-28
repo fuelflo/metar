@@ -19,6 +19,7 @@ type options struct {
 	etas                                                        []time.Time
 	cacheDir                                                    string
 	stream, explicitCount                                       bool
+	progress                                                    bool
 	n, timeout, wait                                            int
 	raw, compact, json, metarOnly, tafOnly, age, verbose, color bool
 }
@@ -53,7 +54,8 @@ func run() int {
 	flag.BoolVar(&o.tafOnly, "f", false, "TAF only")
 	flag.BoolVar(&o.age, "a", false, "observation age")
 	flag.BoolVar(&o.verbose, "v", false, "timing")
-	flag.BoolVar(&o.stream, "stream", false, "print two station batches as they finish")
+	flag.BoolVar(&o.stream, "stream", true, "stream multiple stations in two batches")
+	noStream := flag.Bool("no-stream", false, "fetch all stations together in input order")
 	noColor := flag.Bool("no-color", false, "disable color")
 	update := flag.Bool("update-stations", false, "refresh user catalog")
 	skip := flag.Bool("no-update", false, "disable automatic refresh")
@@ -65,9 +67,13 @@ func run() int {
 	help := flag.Bool("h", false, "help")
 	flag.BoolVar(help, "help", false, "help")
 	flag.Parse()
+	streamSet := false
 	flag.Visit(func(f *flag.Flag) {
 		if f.Name == "n" {
 			o.explicitCount = true
+		}
+		if f.Name == "stream" {
+			streamSet = true
 		}
 	})
 	if *help {
@@ -95,9 +101,10 @@ func run() int {
 	if len(args) == 0 && !*countries {
 		return usageError("missing station, search text or country code")
 	}
-	if o.stream && (o.json || *search || *countries || *airports) {
+	if streamSet && o.stream && (*noStream || o.json || *search || *countries || *airports) {
 		return usageError("--stream requires text weather output")
 	}
+	o.stream = o.stream && !*noStream && !o.json && (!o.raw || streamSet)
 	if len(o.etas) > 0 && (o.raw || o.json || o.compact || o.metarOnly || *search || *countries || *airports) {
 		return usageError("-e requires normal TAF output or -f")
 	}
@@ -135,6 +142,7 @@ func run() int {
 		return 1
 	}
 	o.color = useColor(*noColor) && !o.raw && !o.json
+	o.progress = !o.raw && !o.json && terminal(os.Stdout) && terminal(os.Stderr)
 	if dir, err := os.UserCacheDir(); !*noCache && err == nil {
 		o.cacheDir = filepath.Join(dir, "metar", "weather")
 	}
