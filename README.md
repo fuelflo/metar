@@ -124,14 +124,16 @@ Build the whole package (`.`). Omit `-ldflags='-s -w'` to retain debugging infor
 | Option | Effect |
 |---|---|
 | `-c` | Compact table, latest METAR only; overrides `-n` |
+| `--stream` | Print two staggered batches as they finish. Order may change. Incompatible with `-j`. |
+| `--no-cache` | Bypass local weather cache reads and writes and request network revalidation |
 | `-a` | Age in minutes from `obsTime`, in normal or compact METAR output |
 | `-n N` | Up to 1–70 METARs per station (default 4) |
 | `-m` / `-f` | Only METARs / only forecasts; mutually exclusive |
 | `-r` | Raw messages, without headers, colors, calculations or TAF wrapping |
 | `-j` | One JSON array per successful request |
 | `-t N` | Weather request timeout in seconds (1–60; default 10). For slow responses, try `metar -t 20 DEL PVG BGGH`. |
-| `-w N` | Wait 1–86400 seconds after each attempt and repeat; 0 runs once. Stop with Ctrl+C |
-| `-v` | Version, Go runtime, OS/architecture and timing on stderr |
+| `-w N` | Wait 60–86400 seconds after each attempt and repeat; 0 runs once. Stop with Ctrl+C |
+| `-v` | Show version, platform, cache age or HTTP status and network timings on stderr |
 | `-V` | Print the embedded `VERSION` |
 | `--no-color` | Disable terminal colors. Setting `NO_COLOR` also works |
 | `--update-stations` | Download the station directory now; use alone |
@@ -142,6 +144,14 @@ Build the whole package (`.`). Omit `-ldflags='-s -w'` to retain debugging infor
 | `-h` | Show help |
 
 Choose one of `-c`, `-r`, `-j`. `-a` requires normal or compact METAR output. `-f` cannot be combined with `-c`. Use lookup modes separately from weather output modes.
+
+For earlier partial results, try `metar --stream DEL PVG BGGH`. The second batch starts one second after the first unless the service has already rejected the request or requested a cooldown. Each batch prints as it finishes. Total time can increase. The default uses one batch and preserves input order. For the smallest overview use `metar -c DEL PVG BGGH`.
+
+### Repeated queries and network delays
+
+`metar -v MUC FRA` and `metar -v FRA MUC` can share a cached response. The app honors the service's freshness limit and response age, capped at 60 seconds. `-v` shows the response age; `-a` shows the age of each observation. For a fresh network request use `metar --no-cache -v MUC FRA`. The station directory has its own `--no-update` switch.
+
+Only requested weather queries are saved under `metar/weather/` in the user cache. Expired reports are reused only after the server confirms they are unchanged (ETag/HTTP 304). Files older than a day are pruned on subsequent cache writes. Delete this directory to clear saved queries. Network diagnostics include DNS, connection, TLS, first-byte wait and download plus processing when applicable.
 
 ```sh
 metar -s "new york"
@@ -180,7 +190,7 @@ TAF EDDM 281100Z 2812/2918 24008KT 9999 BKN025
 
 ### Scripts and data availability
 
-JSON stations have `icaoId`, optional `metars` and optional `rawTaf`. Each observation includes `icaoId`, `obsTime` (Unix seconds), `temp`, `dewp`, `wspd` (knots) and `rawOb`. Missing measurements are `null`. With `-w`, each successful refresh emits a separate JSON line. Failed requests are reported on stderr and retried after the interval.
+JSON stations have `icaoId`, optional `metars` and optional `rawTaf`. Each observation includes `icaoId`, `obsTime` (Unix seconds), `temp`, `dewp`, `wspd` (knots) and `rawOb`. Missing measurements are `null`. With `-w`, each successful refresh emits a separate JSON line. Watch mode respects longer `Retry-After` delays and stops on HTTP 400, 403 or 404. Errors go to stderr. See the [Aviation Weather Center guidelines](https://aviationweather.gov/data/api/#api) for service limits.
 
 Use `-c` or `-n 1` to request only the latest observation per station. `-f` queries the forecast endpoint directly. Multiple observations use `N + 2` hours to accommodate hourly stations. Irregular reporting, data availability and service limits can reduce the count. Some locations do not issue TAFs; use `-m` for observation-only stations.
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"metar/data"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -15,15 +16,23 @@ import (
 var version string
 
 type options struct {
+	cacheDir                                                    string
+	stream                                                      bool
 	n, timeout, wait                                            int
 	raw, compact, json, metarOnly, tafOnly, age, verbose, color bool
 }
 
 func main() { os.Exit(run()) }
 
+func userAgent() string {
+	return "metar/" + strings.TrimPrefix(strings.TrimSpace(version), "v") + " (+https://github.com/fuelflo/metar)"
+}
+
 func run() int {
 	start := time.Now()
 	var o options
+	data.UserAgent = userAgent()
+	noCache := flag.Bool("no-cache", false, "bypass weather cache")
 	flag.IntVar(&o.n, "n", 4, "report count")
 	flag.IntVar(&o.timeout, "t", 10, "timeout in seconds")
 	flag.IntVar(&o.wait, "w", 0, "refresh interval in seconds")
@@ -34,6 +43,7 @@ func run() int {
 	flag.BoolVar(&o.tafOnly, "f", false, "TAF only")
 	flag.BoolVar(&o.age, "a", false, "observation age")
 	flag.BoolVar(&o.verbose, "v", false, "timing")
+	flag.BoolVar(&o.stream, "stream", false, "print two station batches as they finish")
 	noColor := flag.Bool("no-color", false, "disable color")
 	update := flag.Bool("update-stations", false, "refresh user catalog")
 	skip := flag.Bool("no-update", false, "disable automatic refresh")
@@ -70,8 +80,11 @@ func run() int {
 	if len(args) == 0 && !*countries {
 		return usageError("missing station, search text or country code")
 	}
-	if o.n < 1 || o.n > 70 || o.timeout < 1 || o.timeout > 60 || o.wait < 0 || o.wait > 86400 {
-		return usageError("expected -n 1..70, -t 1..60 and -w 0..86400")
+	if o.stream && (o.json || *search || *countries || *airports) {
+		return usageError("--stream requires text weather output")
+	}
+	if o.n < 1 || o.n > 70 || o.timeout < 1 || o.timeout > 60 || o.wait != 0 && (o.wait < 60 || o.wait > 86400) {
+		return usageError("expected -n 1..70, -t 1..60 and -w 60..86400 (0 runs once)")
 	}
 	if o.metarOnly && o.tafOnly || o.compact && (o.tafOnly || o.json || o.raw) || o.json && o.raw || o.age && (o.raw || o.json || o.tafOnly) {
 		return usageError("incompatible output options")
@@ -104,22 +117,21 @@ func run() int {
 		return 1
 	}
 	o.color = useColor(*noColor) && !o.raw && !o.json
+	if dir, err := os.UserCacheDir(); !*noCache && err == nil {
+		o.cacheDir = filepath.Join(dir, "metar", "weather")
+	}
 	if o.compact {
 		o.n = 1
 		o.metarOnly = true
 	}
 	for {
 		before := time.Now()
-		reports, err := fetch(endpoint, ids, o)
-		elapsed := time.Since(before)
-		if err == nil {
-			err = display(os.Stdout, os.Stderr, ids, db.info, reports, o, time.Now())
-		}
+		err := printWeather(endpoint, ids, db.info, o, os.Stdout, os.Stderr)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 		}
 		if o.verbose {
-			fmt.Fprintf(os.Stderr, "Download: %s Total: %s\n", elapsed, time.Since(start))
+			fmt.Fprintf(os.Stderr, "Fetch and display: %s Total: %s\n", time.Since(before), time.Since(start))
 		}
 		if o.wait == 0 {
 			if err != nil || len(unknown) > 0 {
@@ -127,7 +139,14 @@ func run() int {
 			}
 			return 0
 		}
-		time.Sleep(time.Duration(o.wait) * time.Second)
+		delay := refreshDelay(time.Duration(o.wait)*time.Second, err)
+		if delay == 0 {
+			return 1
+		}
+		if o.verbose {
+			fmt.Fprintf(os.Stderr, "Next refresh in %s\n", delay)
+		}
+		time.Sleep(delay)
 		start = time.Now()
 	}
 }

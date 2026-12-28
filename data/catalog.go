@@ -129,9 +129,22 @@ func Save(path string, c Catalog) error {
 const source = "https://davidmegginson.github.io/ourairports-data/"
 const weatherSource = "https://aviationweather.gov/data/cache/stations.cache.json.gz"
 
+// The CLI includes its embedded version. The standalone updater uses this default.
+var UserAgent = "metar-stations (+https://github.com/fuelflo/metar)"
+
 func download(url string, read func(io.Reader) error) error {
 	client := http.Client{Timeout: 30 * time.Second}
-	resp, err := client.Get(url)
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", UserAgent)
+	if url == weatherSource {
+		req.Header.Set("Accept", "application/gzip, application/octet-stream, */*;q=0.1")
+	} else {
+		req.Header.Set("Accept", "text/csv, text/plain, */*;q=0.1")
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return err
 	}

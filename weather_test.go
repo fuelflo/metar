@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"metar/data"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +17,10 @@ import (
 	"testing"
 	"time"
 )
+
+func fetch(base string, ids []string, o options) ([]report, error) {
+	return requestWeather(base, ids, o, io.Discard)
+}
 
 func TestWeather(t *testing.T) {
 	fixture, err := os.ReadFile("testdata/metar.json")
@@ -101,6 +107,58 @@ func TestSelectedAirports(t *testing.T) {
 	ids, bad := db.resolve(args)
 	if len(db.info) != 3 || !slices.Equal(ids, []string{"VIDP", "ZSPD", "BGGH"}) || !slices.Equal(bad, []string{"INVALID"}) {
 		t.Fatal(ids, bad)
+	}
+}
+
+func TestStreamingFirstOutput(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		release := make(chan struct{})
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ids := r.URL.Query().Get("ids")
+			switch ids {
+			case "VIDP":
+				select {
+				case <-release:
+				case <-r.Context().Done():
+					return
+				}
+				if fail {
+					w.WriteHeader(503)
+					return
+				}
+			case "BGGH,ZSPD":
+			default:
+				t.Errorf("unexpected batch %s", ids)
+			}
+			var rows []report
+			for _, id := range strings.Split(ids, ",") {
+				rows = append(rows, report{ID: id, Raw: id + " 281200Z CAVOK"})
+			}
+			json.NewEncoder(w).Encode(rows)
+		}))
+		r, w := io.Pipe()
+		done := make(chan error, 1)
+		go func() {
+			done <- printWeather(s.URL, []string{"VIDP", "ZSPD", "BGGH"}, nil, options{stream: true, compact: true, metarOnly: true, n: 1, timeout: 3}, w, io.Discard)
+			w.Close()
+		}()
+		reader := bufio.NewReader(r)
+		header, _ := reader.ReadString('\n')
+		first, _ := reader.ReadString('\n')
+		close(release)
+		rest, _ := io.ReadAll(reader)
+		err := <-done
+		s.Close()
+		if !strings.HasPrefix(header, "ICAO") || !strings.HasPrefix(first, "ZSPD") || !strings.HasPrefix(string(rest), "BGGH") || strings.Contains(string(rest), "ICAO") {
+			t.Fatal(header, first, string(rest))
+		}
+		if fail {
+			if err == nil || !strings.Contains(err.Error(), "VIDP: weather service: 503") {
+				t.Fatal(err)
+			}
+		} else if err != nil || !strings.Contains(string(rest), "VIDP") {
+			t.Fatal(err, string(rest))
+		}
 	}
 }
 

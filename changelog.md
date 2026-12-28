@@ -1,3 +1,11 @@
+### 2026-12-28 (v2.9.0, fork)
+
+* Reuse matching weather queries for up to 60 seconds when the service permits. Station order no longer changes the cache key. Use `--no-cache` to force a network request.
+* Revalidate expired responses using ETags when available. Never fall back to expired reports on network failure.
+* Add `--stream` for two staggered batches of stations. Print each batch when ready; the default keeps one batched request and input order.
+* **Watch mode change:** `-w` now requires at least 60 seconds. Honor `Retry-After` and stop polling on HTTP 400, 403 or 404.
+* Identify the client with a custom User-Agent and show cache age, HTTP status and network phase timings with `-v`.
+
 ### 2026-12-28 (v2.8.0, fork)
 
 * Highlight strong winds, gusts and small temperature/dew point spreads. Dim METAR and TAF remarks starting at RMK.

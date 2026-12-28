@@ -7,15 +7,17 @@ Default: up to four METAR observations and one TAF forecast per station.
 
 Weather
   -c              Latest METAR per station as a table
+  --stream        Print two staggered batches as ready (order may change; no -j)
+  --no-cache      Bypass the local weather cache (normally up to 60 seconds)
   -a              Show observation age in minutes (also with -c)
   -m / -f         Only observations / only forecasts
   -n N            Maximum METARs per station (1..70, default 4)
   -t N            Request timeout in seconds (1..60, default 10)
-  -w N            Refresh after N seconds (1..86400; 0 runs once). Ctrl+C stops
+  -w N            Refresh after N seconds (60..86400; 0 runs once). Ctrl+C stops
   -r              Raw messages only
   -j              JSON array of stations, one array per refresh
   --no-color      Disable METAR and TAF colors (also: NO_COLOR)
-  -v              Show version, Go runtime, platform and timing on stderr
+  -v              Show version, platform, cache and network timings on stderr
 
 Station directory
   -s TEXT         Find a station by name or code
@@ -31,6 +33,7 @@ WC = wind chill, HI = heat index, RH = relative humidity.
 
 Examples:
   metar -c -a eddm eddf eddb egll lfpg
+  metar --stream del pvg bggh
   metar -n 10 tlv EGLL jfk ebbr
   metar -r -n 10 tlv lhr
   metar -t 5 -n 10 tlv lhr

@@ -222,13 +222,17 @@ func tableLine(f []string) string {
 }
 
 func display(out, diag io.Writer, ids []string, info map[string]string, rows []report, o options, now time.Time) error {
+	return displayBatch(out, diag, ids, info, rows, o, now, true)
+}
+
+func displayBatch(out, diag io.Writer, ids []string, info map[string]string, rows []report, o options, now time.Time, header bool) error {
 	stations := group(ids, rows, o)
 	if o.json {
 		if err := json.NewEncoder(out).Encode(stations); err != nil {
 			return err
 		}
 	}
-	if o.compact {
+	if o.compact && header {
 		header := tableLine([]string{"ICAO", "TIME", "WIND", "VIS", "CLOUDS", "T/TD", "QNH"})
 		if o.age {
 			header += "   AGE"
