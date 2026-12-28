@@ -39,14 +39,14 @@ The table shows the latest observation per station. Time is UTC. Wind and visibi
 
 ## Download a build
 
-1. Sign in to GitHub. Open **Actions → Build metar** in this fork and select a successful run from a branch you trust.
-2. Scroll to **Artifacts**. Choose `linux`, `darwin` (macOS) or `windows`, then `amd64` (Intel/AMD x64) or `arm64` (Apple Silicon and other ARM64 devices).
-3. Extract the ZIP. It contains the executable, the license and `SHA256SUMS`. Open a terminal in that folder. Check the file before renaming it.
+1. Open **Releases** in this repository. Under **Assets**, choose `linux`, `darwin` (macOS) or `windows`, then `amd64` (Intel/AMD x64) or `arm64` (Apple Silicon and other ARM64 devices).
+2. Download the executable and `SHA256SUMS` into the same directory. If the release offers ZIPs, extract the one for your platform instead.
+3. Open a terminal in that directory. Check the file before renaming it. For development builds, sign in to GitHub and look under **Actions → Build metar → successful run → Artifacts**.
 
 **Linux** (example for x64):
 
 ```sh
-sha256sum -c SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS
 mv metar-*-linux-amd64 metar
 chmod +x metar
 ./metar -h
@@ -55,7 +55,7 @@ chmod +x metar
 **macOS** (example for Apple Silicon):
 
 ```sh
-shasum -a 256 -c SHA256SUMS
+grep 'darwin-arm64$' SHA256SUMS | shasum -a 256 -c -
 mv metar-*-darwin-arm64 metar
 chmod +x metar
 ./metar -h
