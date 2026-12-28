@@ -10,7 +10,7 @@ Weather
   -a              Show observation age in minutes (also with -c)
   -m / -f         Only observations / only forecasts
   -n N            Maximum METARs per station (1..70, default 4)
-  -t N            Request timeout in seconds (1..10, default 4)
+  -t N            Request timeout in seconds (1..60, default 10)
   -w N            Refresh after N seconds (1..86400; 0 runs once). Ctrl+C stops
   -r              Raw messages only
   -j              JSON array of stations, one array per refresh

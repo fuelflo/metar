@@ -2,11 +2,13 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"metar/data"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -62,6 +64,56 @@ func TestWeather(t *testing.T) {
 	}
 	if err := show(options{n: 1, metarOnly: true, json: true}); err != nil || !json.Valid(out.Bytes()) || !strings.Contains(out.String(), `"temp":0,"dewp":null`) || strings.Contains(out.String(), "rawTaf") {
 		t.Fatal(out.String(), err)
+	}
+}
+
+func TestLatestQueries(t *testing.T) {
+	for _, tc := range []struct {
+		o         options
+		path, taf string
+	}{
+		{options{n: 1}, "/metar", "true"},
+		{options{n: 1, metarOnly: true}, "/metar", ""},
+		{options{n: 4, tafOnly: true}, "/taf", ""},
+	} {
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			q := r.URL.Query()
+			if r.URL.Path != tc.path || q.Has("hours") || q.Get("taf") != tc.taf || q.Get("ids") != "KJFK" {
+				t.Error(r.URL)
+			}
+			fmt.Fprint(w, `[{"icaoId":"KJFK","rawTAF":"TAF KJFK"}]`)
+		}))
+		rows, err := fetch(s.URL+"/metar", []string{"KJFK"}, tc.o)
+		s.Close()
+		if err != nil || len(rows) != 1 || rows[0].TAF != "TAF KJFK" {
+			t.Fatal(rows, err)
+		}
+	}
+}
+
+func TestSelectedAirports(t *testing.T) {
+	c, err := data.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"del", "PVG", "bggh", "VIDP", "invalid"}
+	db := loadAirports(c, args...)
+	ids, bad := db.resolve(args)
+	if len(db.info) != 3 || !slices.Equal(ids, []string{"VIDP", "ZSPD", "BGGH"}) || !slices.Equal(bad, []string{"INVALID"}) {
+		t.Fatal(ids, bad)
+	}
+}
+
+func TestWeatherTimeout(t *testing.T) {
+	err := &url.Error{Op: "Get", URL: endpoint, Err: context.DeadlineExceeded}
+	for seconds, hint := range map[int]string{10: "-t 20", 45: "-t 60", 60: "try again later"} {
+		msg := weatherError(err, seconds).Error()
+		if !strings.Contains(msg, hint) || strings.Contains(msg, endpoint) {
+			t.Error(msg)
+		}
+	}
+	if weatherError(context.Canceled, 10) != context.Canceled {
+		t.Fatal("unexpected rewrite of a non-timeout error")
 	}
 }
 

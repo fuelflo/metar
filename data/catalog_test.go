@@ -13,6 +13,9 @@ func TestCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
 	aliases := map[string]string{}
 	for _, line := range c.Stations {
 		p := strings.Split(line, ";")

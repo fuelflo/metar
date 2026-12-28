@@ -12,13 +12,25 @@ type airports struct {
 	lines                 []string
 }
 
-func loadAirports(c data.Catalog) airports {
+// With station arguments, only build headers for the requested airports.
+func loadAirports(c data.Catalog, args ...string) airports {
+	wanted := make(map[string]bool, len(args))
+	for _, arg := range args {
+		wanted[strings.ToUpper(arg)] = true
+	}
 	db := airports{map[string]string{}, map[string]string{}, map[string]string{}, c.Stations}
 	for _, line := range c.Countries {
 		p := strings.Split(line, ";")
 		db.countries[p[0]] = fmt.Sprintf("%s %s (%s)", p[1], p[0], p[2])
 	}
 	for _, line := range db.lines {
+		if len(wanted) > 0 {
+			id, rest, _ := strings.Cut(line, ";")
+			code, _, _ := strings.Cut(rest, ";")
+			if !wanted[id] && !wanted[code] {
+				continue
+			}
+		}
 		p := strings.Split(line, ";")
 		id, code := p[0], p[1]
 		if code != "" {

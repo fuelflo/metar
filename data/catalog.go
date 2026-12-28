@@ -83,7 +83,10 @@ func decode(b []byte) (Catalog, error) {
 }
 
 func Load(path string) (Catalog, error) {
-	base, err := decode(embedded)
+	// The bundled snapshot is validated by TestCatalog before release.
+	// Always validate user-writable snapshots at runtime.
+	var base Catalog
+	err := json.Unmarshal(embedded, &base)
 	if err != nil {
 		return base, err
 	}

@@ -9,9 +9,9 @@
 
 [Download](#download-a-build) · [Install](#install-for-your-user-linux-and-macos) · [Examples](#try-it) · [Update stations](#update-stations) · [All options](#usage) · [Changes](changelog.md)
 
-![Munich terminal preview: cyan station code, blue wind, yellow temperature and visibility, magenta forecast changes](docs/terminal.svg)
+![Terminal preview: red 35-knot gusts and 1°C spread at JFK, yellow 25-knot gusts and 2°C spread at Munich, and gray RMK remarks](docs/terminal-warnings.png)
 
-Example: `metar -n 1 -a MUC`. Colors follow your terminal theme. Use `--no-color` for plain text.
+Sample reports illustrating the warning colors. Actual colors depend on your terminal theme. Use `--no-color` for plain text.
 
 ## Try it
 
@@ -111,11 +111,11 @@ With Go 1.26 or newer, run these commands in the directory containing `go.mod`:
 ```sh
 go run -buildvcs=false . -s munich
 go run -buildvcs=false . -n 1 MUC
-go build -buildvcs=false -o metar .
+go build -trimpath -buildvcs=false -ldflags='-s -w' -o metar .
 ./metar -V
 ```
 
-Build the whole package (`.`). Airport and country searches work offline. Weather requests require outbound HTTPS to `aviationweather.gov`.
+Build the whole package (`.`). Omit `-ldflags='-s -w'` to retain debugging information. Airport and country searches work offline. Weather requests require outbound HTTPS to `aviationweather.gov`.
 
 ## Usage
 
@@ -129,7 +129,7 @@ Build the whole package (`.`). Airport and country searches work offline. Weathe
 | `-m` / `-f` | Only METARs / only forecasts; mutually exclusive |
 | `-r` | Raw messages, without headers, colors, calculations or TAF wrapping |
 | `-j` | One JSON array per successful request |
-| `-t N` | Request timeout in seconds (1–10; default 4) |
+| `-t N` | Weather request timeout in seconds (1–60; default 10). For slow responses, try `metar -t 20 DEL PVG BGGH`. |
 | `-w N` | Wait 1–86400 seconds after each attempt and repeat; 0 runs once. Stop with Ctrl+C |
 | `-v` | Version, Go runtime, OS/architecture and timing on stderr |
 | `-V` | Print the embedded `VERSION` |
@@ -157,7 +157,14 @@ metar -j -m -n 1 EDDM
 
 ### Reading the full output
 
-METAR and TAF colors appear in interactive terminals. Forecast changes (`TEMPO`, `BECMG`, `PROB30`, `FM…`) are bold magenta. Wind is blue, CAVOK green, thunderstorms and heavy precipitation red. Times are gray. If colors are missing, check `NO_COLOR` and `TERM`.
+METAR and TAF colors appear in interactive terminals. Forecast changes (`TEMPO`, `BECMG`, `PROB30`, `FM…`) are bold magenta. CAVOK is green; thunderstorms and heavy precipitation are red. Times and the entire remarks section starting at `RMK` are gray. If colors are missing, check `NO_COLOR` and `TERM`.
+
+| Group | Normal | Yellow | Red |
+|---|---|---|---|
+| Wind or gust, whichever is stronger | Blue below 20 kt | 20 to under 30 kt | 30 kt or higher |
+| Temperature minus dew point | Plain above 2°C | Above 1°C through 2°C | 1°C or less |
+
+The same thresholds apply in compact mode. `MPS` and `KMH` are converted to knots for coloring only. These are visual cues, not operational limits.
 
 ```text
 EDDM (MUC) Munich Airport (Munich), Germany DE (EU) 48.354 11.786
@@ -175,7 +182,7 @@ TAF EDDM 281100Z 2812/2918 24008KT 9999 BKN025
 
 JSON stations have `icaoId`, optional `metars` and optional `rawTaf`. Each observation includes `icaoId`, `obsTime` (Unix seconds), `temp`, `dewp`, `wspd` (knots) and `rawOb`. Missing measurements are `null`. With `-w`, each successful refresh emits a separate JSON line. Failed requests are reported on stderr and retried after the interval.
 
-The query covers `N + 2` hours to accommodate hourly stations. Irregular reporting, data availability and service limits can reduce the count. Forecasts come from the combined METAR endpoint, including in `-f` mode. Some locations do not issue TAFs; use `-m` for observation-only stations.
+Use `-c` or `-n 1` to request only the latest observation per station. `-f` queries the forecast endpoint directly. Multiple observations use `N + 2` hours to accommodate hourly stations. Irregular reporting, data availability and service limits can reduce the count. Some locations do not issue TAFs; use `-m` for observation-only stations.
 
 Exit codes for a single run: **0** success, **1** lookup, network, decoding or missing-report error (partial results may still appear), **2** invalid arguments. Diagnostics go to stderr.
 

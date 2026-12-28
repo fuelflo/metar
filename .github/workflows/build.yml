@@ -74,7 +74,7 @@ jobs:
           if [[ "$GOOS" == windows ]]; then name="$name.exe"; fi
           mkdir dist
           cp LICENSE dist/
-          go build -trimpath -buildvcs=false -o "dist/$name" .
+          go build -trimpath -buildvcs=false -ldflags='-s -w' -o "dist/$name" .
           cd dist
           sha256sum "$name" > SHA256SUMS
           echo "name=$name" >> "$GITHUB_OUTPUT"

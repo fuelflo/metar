@@ -30,19 +30,25 @@ var (
 	stamp    = regexp.MustCompile(`^[0-9]{6}Z$`)
 	period   = regexp.MustCompile(`^[0-9]{4}/[0-9]{4}$`)
 	extreme  = regexp.MustCompile(`^T[XN]M?[0-9]{2}/[0-9]{4}Z$`)
-	wind     = regexp.MustCompile(`^([0-9]{3}|VRB)[0-9]{2,3}(G[0-9]{2,3})?(KT|MPS|KMH)$`)
+	wind     = regexp.MustCompile(`^(?:[0-9]{3}|VRB)([0-9]{2,3})(?:G([0-9]{2,3}))?(KT|MPS|KMH)$`)
 	vis      = regexp.MustCompile(`^([0-9]{4}|[PM]?[0-9]+(/[0-9]+)?SM)$`)
 	cloud    = regexp.MustCompile(`^((FEW|SCT|BKN|OVC|VV)([0-9]{3}|///)(CB|TCU)?|NSC|NCD|CLR|SKC)$`)
 	temp     = regexp.MustCompile(`^M?[0-9]{2}/(M?[0-9]{2}|//)?$`)
 	pressure = regexp.MustCompile(`^[QA][0-9]{4}$`)
 	severe   = regexp.MustCompile(`^([-+]?(VC)?TS|\+(SH|RA|SN|DZ|GR|GS|PL|FZ))`)
 	tokens   = regexp.MustCompile(`\S+`)
+	remarks  = regexp.MustCompile(`(?:^|\s)RMK(?:\s|$)`)
 )
 
 func formatTAF(raw string) string {
 	words := strings.Fields(raw)
 	var b strings.Builder
 	for i, w := range words {
+		if w == "RMK" {
+			b.WriteString("\n    ")
+			b.WriteString(strings.Join(words[i:], " "))
+			break
+		}
 		if i > 0 {
 			if change.MatchString(w) && !(w == "TEMPO" && strings.HasPrefix(words[i-1], "PROB")) {
 				b.WriteString("\n    ")
@@ -55,6 +61,63 @@ func formatTAF(raw string) string {
 	return b.String()
 }
 
+func windColor(w string) string {
+	m := wind.FindStringSubmatch(w)
+	if m == nil {
+		return ""
+	}
+	speed, _ := strconv.Atoi(m[1])
+	gust, _ := strconv.Atoi(m[2])
+	knots := float64(max(speed, gust))
+	switch m[3] {
+	case "MPS":
+		knots *= 3.6 / 1.852
+	case "KMH":
+		knots /= 1.852
+	}
+	if knots >= 30 {
+		return "31"
+	}
+	if knots >= 20 {
+		return "33"
+	}
+	return "94"
+}
+
+func spreadColor(w string) string {
+	t, d, ok := strings.Cut(w, "/")
+	if !ok {
+		return ""
+	}
+	tempC, errT := strconv.Atoi(strings.Replace(t, "M", "-", 1))
+	dewC, errD := strconv.Atoi(strings.Replace(d, "M", "-", 1))
+	if errT != nil || errD != nil {
+		return ""
+	}
+	if tempC-dewC <= 1 {
+		return "31"
+	}
+	if tempC-dewC <= 2 {
+		return "33"
+	}
+	return ""
+}
+
+func colorReport(text, id string) string {
+	var tail string
+	if loc := remarks.FindStringIndex(text); loc != nil {
+		i := loc[0]
+		if text[i] != 'R' {
+			i++
+		}
+		tail = paint(true, "90", text[i:])
+		text = text[:i]
+	}
+	return tokens.ReplaceAllStringFunc(text, func(w string) string {
+		return paint(true, tokenColor(strings.TrimSuffix(w, "="), id), w)
+	}) + tail
+}
+
 func tokenColor(w, id string) string {
 	switch {
 	case w == id:
@@ -64,12 +127,14 @@ func tokenColor(w, id string) string {
 	case stamp.MatchString(w), period.MatchString(w):
 		return "90"
 	case wind.MatchString(w):
-		return "94"
+		return windColor(w)
 	case w == "CAVOK":
 		return "32"
 	case severe.MatchString(w):
 		return "31"
-	case temp.MatchString(w), extreme.MatchString(w):
+	case temp.MatchString(w):
+		return spreadColor(w)
+	case extreme.MatchString(w):
 		return "33"
 	case pressure.MatchString(w):
 		return "35"
@@ -99,7 +164,7 @@ func tokenColor(w, id string) string {
 func observation(r report, o options, now time.Time) string {
 	text := r.Raw
 	if o.color {
-		text = tokens.ReplaceAllStringFunc(text, func(w string) string { return paint(true, tokenColor(w, r.ID), w) })
+		text = colorReport(text, r.ID)
 	}
 	text += paint(o.color, "90", factors(r))
 	if o.age && r.Time > 0 {
@@ -113,7 +178,7 @@ func observation(r report, o options, now time.Time) string {
 	return text
 }
 
-func compactRow(r report) string {
+func compactRow(r report, color bool) string {
 	fields := []string{r.ID, "-", "-", "-", "-", "-", "-"}
 	words := strings.Fields(r.Raw)
 	for i, w := range words {
@@ -140,7 +205,16 @@ func compactRow(r report) string {
 			fields[6] = strings.TrimPrefix(w, "Q")
 		}
 	}
-	return tableLine(fields)
+	// Apply ANSI codes after padding so column widths stay unchanged.
+	line := tableLine(fields)
+	if color {
+		for _, i := range []int{2, 5} {
+			if fields[i] != "-" {
+				line = strings.Replace(line, fields[i], paint(true, tokenColor(fields[i], r.ID), fields[i]), 1)
+			}
+		}
+	}
+	return line
 }
 
 func tableLine(f []string) string {
@@ -182,7 +256,7 @@ func display(out, diag io.Writer, ids []string, info map[string]string, rows []r
 			case o.raw:
 				fmt.Fprintln(out, r.Raw)
 			case o.compact:
-				line := compactRow(r)
+				line := compactRow(r, o.color)
 				if o.age && r.Time > 0 {
 					line += fmt.Sprintf("   %dm", max(0, (now.Unix()-r.Time)/60))
 				}
@@ -196,7 +270,7 @@ func display(out, diag io.Writer, ids []string, info map[string]string, rows []r
 			if !o.raw {
 				taf = formatTAF(taf)
 				if o.color {
-					taf = tokens.ReplaceAllStringFunc(taf, func(w string) string { return paint(true, tokenColor(w, s.ID), w) })
+					taf = colorReport(taf, s.ID)
 				}
 			}
 			fmt.Fprintln(out, taf)

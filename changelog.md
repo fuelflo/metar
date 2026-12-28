@@ -1,3 +1,10 @@
+### 2026-12-28 (v2.8.0, fork)
+
+* Highlight strong winds, gusts and small temperature/dew point spreads. Dim METAR and TAF remarks starting at RMK.
+* Fetch only the latest reports for `-c` and `-n 1`, and query forecasts directly with `-f`.
+* Reduce startup work for station lookups and omit debug symbols from release binaries.
+* Allow 10 seconds by default for weather requests (previously 4). Set `-t` up to 60 seconds. Timeout messages now suggest a longer limit when available.
+
 ### 2026-12-28 (v2.7.1, fork)
 
 * Show the Go version and operating system/architecture with `-v`.

@@ -25,7 +25,7 @@ func run() int {
 	start := time.Now()
 	var o options
 	flag.IntVar(&o.n, "n", 4, "report count")
-	flag.IntVar(&o.timeout, "t", 4, "timeout in seconds")
+	flag.IntVar(&o.timeout, "t", 10, "timeout in seconds")
 	flag.IntVar(&o.wait, "w", 0, "refresh interval in seconds")
 	flag.BoolVar(&o.raw, "r", false, "raw")
 	flag.BoolVar(&o.compact, "c", false, "compact")
@@ -70,8 +70,8 @@ func run() int {
 	if len(args) == 0 && !*countries {
 		return usageError("missing station, search text or country code")
 	}
-	if o.n < 1 || o.n > 70 || o.timeout < 1 || o.timeout > 10 || o.wait < 0 || o.wait > 86400 {
-		return usageError("expected -n 1..70, -t 1..10 and -w 0..86400")
+	if o.n < 1 || o.n > 70 || o.timeout < 1 || o.timeout > 60 || o.wait < 0 || o.wait > 86400 {
+		return usageError("expected -n 1..70, -t 1..60 and -w 0..86400")
 	}
 	if o.metarOnly && o.tafOnly || o.compact && (o.tafOnly || o.json || o.raw) || o.json && o.raw || o.age && (o.raw || o.json || o.tafOnly) {
 		return usageError("incompatible output options")
@@ -81,12 +81,11 @@ func run() int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	db := loadAirports(c)
 	if *search || *countries || *airports {
 		if *search && (*countries || *airports) || *countries && *airports || o.raw || o.json || o.compact || o.age || o.wait != 0 || o.metarOnly || o.tafOnly {
 			return usageError("use one lookup mode without weather options")
 		}
-		err := db.lookup(args, *search, *countries)
+		err := loadAirports(c).lookup(args, *search, *countries)
 		if o.verbose {
 			fmt.Fprintf(os.Stderr, "Total: %s\n", time.Since(start))
 		}
@@ -96,6 +95,7 @@ func run() int {
 		}
 		return 0
 	}
+	db := loadAirports(c, args...)
 	ids, unknown := db.resolve(args)
 	for _, id := range unknown {
 		fmt.Fprintf(os.Stderr, "%s: unknown station (try metar -s %s)\n", id, id)

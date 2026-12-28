@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"sort"
@@ -25,16 +27,22 @@ type report struct {
 }
 
 func fetch(base string, ids []string, o options) ([]report, error) {
-	// Allow for hourly stations and a late observation.
-	hours := o.n + 2
-	q := url.Values{"ids": {strings.Join(ids, ",")}, "format": {"json"}, "hours": {strconv.Itoa(hours)}}
-	if !o.metarOnly {
-		q.Set("taf", "true")
+	q := url.Values{"ids": {strings.Join(ids, ",")}, "format": {"json"}}
+	if o.tafOnly {
+		base = strings.TrimSuffix(base, "/metar") + "/taf"
+	} else {
+		// Without hours the service returns only the latest observation.
+		if o.n > 1 {
+			q.Set("hours", strconv.Itoa(o.n+2))
+		}
+		if !o.metarOnly {
+			q.Set("taf", "true")
+		}
 	}
 	client := http.Client{Timeout: time.Duration(o.timeout) * time.Second}
 	res, err := client.Get(base + "?" + q.Encode())
 	if err != nil {
-		return nil, err
+		return nil, weatherError(err, o.timeout)
 	}
 	defer res.Body.Close()
 	if res.StatusCode == http.StatusNoContent {
@@ -45,13 +53,24 @@ func fetch(base string, ids []string, o options) ([]report, error) {
 	}
 	body, err := io.ReadAll(res.Body)
 	if err != nil {
-		return nil, err
+		return nil, weatherError(err, o.timeout)
 	}
 	var rows []report
 	if err = json.Unmarshal(body, &rows); err != nil {
 		return nil, fmt.Errorf("weather JSON: %w", err)
 	}
 	return rows, nil
+}
+
+func weatherError(err error, seconds int) error {
+	var networkErr net.Error
+	if !errors.As(err, &networkErr) || !networkErr.Timeout() {
+		return err
+	}
+	if seconds >= 60 {
+		return fmt.Errorf("weather request timed out (limit %ds); try again later", seconds)
+	}
+	return fmt.Errorf("weather request timed out (limit %ds); try -t %d before the station codes", seconds, min(60, seconds*2))
 }
 
 type station struct {

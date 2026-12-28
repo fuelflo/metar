@@ -26,7 +26,7 @@
 # Public documentation assets and CI.
 !/docs/
 /docs/*
-!/docs/terminal.svg
+!/docs/terminal-warnings.png
 !/.github/
 /.github/*
 !/.github/prepare-release.sh
