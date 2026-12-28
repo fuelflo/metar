@@ -27,6 +27,8 @@
 !/docs/
 /docs/*
 !/docs/terminal-warnings.png
+!/docs/terminal-compact.png
+!/docs/terminal-eta.png
 !/.github/
 /.github/*
 !/.github/prepare-release.sh

@@ -16,7 +16,17 @@ metar -f -e 0930,1645 MUC JFK   # Highlight two times in both forecasts
 metar -s "new york"             # Find airport codes offline
 ```
 
-![Sample output showing red gusts and a 1°C spread at JFK, yellow gusts and a 2°C spread at Munich, and gray remarks](docs/terminal-warnings.png)
+## Weather colors
+
+Strong gusts and a small temperature–dew point spread stand out in red. Remarks (`RMK`) stay gray. The screenshots use sample reports; colors depend on your terminal theme.
+
+![JFK METAR and TAF with red 35-knot gusts, red 07/06 temperature and dew point, yellow 25-knot gusts and gray remarks](docs/terminal-warnings.png)
+
+## Compact view
+
+Use `-c` for one row per station. Add `-a` to see how old each observation is.
+
+![Six-airport comparison with observation times, wind, visibility, clouds, temperature and dew point, pressure and age](docs/terminal-compact.png)
 
 ## Departure and arrival
 
@@ -26,6 +36,8 @@ metar -f -e 0930,1645 MUC JFK
 ```
 
 `-e 1430` highlights forecast groups that overlap **13:30–15:30 UTC** with a light blue-gray background. Separate multiple times with commas. Every time applies to every airport.
+
+![Munich TAF with prevailing and temporary forecast groups highlighted for 09:30 and 16:45 UTC](docs/terminal-eta.png)
 
 Use `HHMM` or `HH:MM`, optionally followed by `Z`. Each time means its next occurrence within 24 hours. Earlier clock times mean tomorrow. Watch mode keeps those dates fixed.
 
