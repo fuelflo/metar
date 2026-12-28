@@ -1,1 +1,40 @@
-go.sum
+# Default deny: local notes, agent files, credentials, editor state, binaries,
+# caches and release artifacts stay local unless explicitly allowed below.
+/*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/changelog.md
+!/VERSION
+!/go.mod
+!/go.sum
+!/*.go
+
+# Package sources and reviewed data snapshots only.
+!/data/
+/data/*
+!/data/*.go
+!/data/stations.json
+!/util/
+/util/*
+!/util/*.go
+!/util/README.md
+!/testdata/
+/testdata/*
+!/testdata/metar.json
+
+# Public documentation assets and CI.
+!/docs/
+/docs/*
+!/docs/terminal.svg
+!/.github/
+/.github/*
+!/.github/prepare-release.sh
+!/.github/workflows/
+/.github/workflows/*
+!/.github/workflows/build.yml
+
+# Local Go scratch files and synchronization conflicts.
+.*.go
+*.local.go
+*.sync-conflict-*

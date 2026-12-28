@@ -7,7 +7,11 @@
 
 **Check airport weather from your terminal.** Enter an airport code like `MUC` or `EDDM` to see recent observations (METAR) and the airport forecast (TAF). One executable, no account or API key. This is a fork of [esperlu/metar](https://github.com/esperlu/metar).
 
-[Download](#download-a-build) · [Examples](#try-it) · [Update stations](#update-stations) · [All options](#usage) · [Changes](changelog.md)
+[Download](#download-a-build) · [Install](#install-for-your-user-linux-and-macos) · [Examples](#try-it) · [Update stations](#update-stations) · [All options](#usage) · [Changes](changelog.md)
+
+![Munich terminal preview: cyan station code, blue wind, yellow temperature and visibility, magenta forecast changes](docs/terminal.svg)
+
+Example: `metar -n 1 -a MUC`. Colors follow your terminal theme. Use `--no-color` for plain text.
 
 ## Try it
 
@@ -71,6 +75,23 @@ Rename-Item .\metar-*-windows-amd64.exe metar.exe
 ```
 
 Use `./metar` (Windows: `.\metar.exe`) in the examples until you put the executable on your `PATH`. Workflow downloads are unsigned and expire after GitHub's retention period.
+
+## Install for your user (Linux and macOS)
+
+After verifying and renaming the download to `metar` as shown above, run these commands from the download directory. No `sudo` is needed. This replaces any previous `metar` in your personal bin directory.
+
+```sh
+mkdir -p "$HOME/.local/bin"
+install -m 755 ./metar "$HOME/.local/bin/metar"
+```
+
+If `~/.local/bin` is missing from your `PATH`, add this line once to `~/.bashrc` (Bash) or `~/.zshrc` (Zsh):
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Open a new terminal and run `command -v metar` to check the path, then try `metar -V` and `metar MUC` from any directory.
 
 ## Update stations
 

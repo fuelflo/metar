@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="924" height="354" viewBox="0 0 924 354" role="img" aria-labelledby="title desc">
+  <title id="title">METAR and TAF for Munich in a color terminal</title>
+  <desc id="desc">The Munich observation shows 27014KT wind, 8 degrees Celsius and Q1017. The forecast is split at TEMPO, PROB30 and BECMG groups.</desc>
+  <style>
+    text { font: 16px 'DejaVu Sans Mono', Consolas, monospace; fill: #e3eaf4; }
+    .id { fill: #63e6ed; font-weight: bold; }
+    .time { fill: #a4b1c5; }
+    .wind { fill: #85b8ff; }
+    .yellow { fill: #ffda73; }
+    .pressure { fill: #cf91ef; }
+    .change { fill: #f2a3fa; font-weight: bold; }
+  </style>
+  <rect width="924" height="354" rx="12" fill="#101722"/>
+  <g transform="translate(22 33)" xml:space="preserve">
+    <text><tspan fill="#78dfab">$</tspan> metar -n 1 -a MUC</text>
+    <text y="37"><tspan class="id">EDDM</tspan> (MUC) Munich Airport (Munich), Germany DE (EU) 48.353802 11.7861</text>
+    <text y="64">METAR <tspan class="id">EDDM</tspan> <tspan class="time">281450Z</tspan> AUTO <tspan class="wind">27014KT</tspan> 9999 -SHRA SCT017 BKN032 OVC046 SCT///TCU <tspan class="yellow">08/06</tspan> <tspan class="pressure">Q1017</tspan></text>
+    <text y="89">RESHRA <tspan class="change">TEMPO</tspan> <tspan class="wind">24020G30KT</tspan> <tspan class="yellow">4500</tspan> SHRA <tspan class="time">[WC 4°C | RH 87%] [23 min]</tspan></text>
+    <text y="127">TAF <tspan class="id">EDDM</tspan> <tspan class="time">281100Z 2812/2918</tspan> <tspan class="wind">24020G30KT</tspan> 9999 SCT015 BKN030</text>
+    <text x="39" y="153"><tspan class="change">TEMPO</tspan> <tspan class="time">2812/2816</tspan> <tspan class="wind">24025G35KT</tspan></text>
+    <text x="39" y="179"><tspan class="change">PROB30 TEMPO</tspan> <tspan class="time">2813/2818</tspan> RA</text>
+    <text x="39" y="205"><tspan class="change">TEMPO</tspan> <tspan class="time">2813/2818</tspan> SHRA BKN012TCU</text>
+    <text x="39" y="231"><tspan class="change">BECMG</tspan> <tspan class="time">2816/2818</tspan> <tspan class="wind">24012KT</tspan></text>
+    <text x="39" y="257"><tspan class="change">PROB30 TEMPO</tspan> <tspan class="time">2900/2904</tspan> <tspan class="yellow">4000</tspan> DZ</text>
+    <text x="39" y="283"><tspan class="change">PROB30 TEMPO</tspan> <tspan class="time">2910/2915</tspan> <tspan class="wind">25015G25KT</tspan></text>
+  </g>
+</svg>
