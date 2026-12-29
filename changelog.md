@@ -1,3 +1,7 @@
+### 2026-12-29 (v2.11.1, fork)
+
+* Separate airports, and watch mode (`-w`) refreshes, with a blank line in normal output. Compact, raw and JSON output are unchanged.
+
 ### 2026-12-28 (v2.11.0, fork)
 
 * Stream multi-station text and compact output by default. Give the first batch 300 ms to catch up before printing out of order. Use `--no-stream` for a single ordered request.

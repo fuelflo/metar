@@ -226,6 +226,9 @@ func tableLine(f []string) string {
 }
 
 func display(out, diag io.Writer, ids []string, info map[string]string, rows []report, o options, now time.Time) error {
+	if o.printed == nil {
+		o.printed = new(bool)
+	}
 	return displayBatch(out, diag, ids, info, rows, o, now, true)
 }
 
@@ -257,6 +260,12 @@ func displayBatch(out, diag io.Writer, ids []string, info map[string]string, row
 			continue
 		}
 		if !o.raw && !o.compact {
+			if o.printed != nil {
+				if *o.printed {
+					fmt.Fprintln(out)
+				}
+				*o.printed = true
+			}
 			fmt.Fprintln(out, paint(o.color, "1;36", s.ID)+strings.TrimPrefix(info[s.ID], s.ID))
 		}
 		for _, r := range s.Reports {

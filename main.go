@@ -22,6 +22,8 @@ type options struct {
 	progress                                                    bool
 	n, timeout, wait                                            int
 	raw, compact, json, metarOnly, tafOnly, age, verbose, color bool
+	// printed is shared by batches and refreshes to separate airports.
+	printed *bool
 }
 
 func main() { os.Exit(run()) }
@@ -150,6 +152,7 @@ func run() int {
 		o.n = 1
 		o.metarOnly = true
 	}
+	o.printed = new(bool)
 	for {
 		before := time.Now()
 		err := printWeather(endpoint, ids, db.info, o, os.Stdout, os.Stderr)

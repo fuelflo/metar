@@ -214,6 +214,62 @@ func TestStreamingFirstOutput(t *testing.T) {
 	}
 }
 
+func TestAirportSeparator(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var rows []report
+		for _, id := range strings.Split(r.URL.Query().Get("ids"), ",") {
+			if id != "BGGH" {
+				rows = append(rows, report{ID: id, Raw: id + " 281200Z CAVOK"})
+			}
+		}
+		json.NewEncoder(w).Encode(rows)
+	}))
+	defer s.Close()
+	const separated = "EDDM\nEDDM 281200Z CAVOK\n\nEGLL\nEGLL 281200Z CAVOK\n"
+	for _, tc := range []struct {
+		name string
+		ids  []string
+		o    options
+		want string
+	}{
+		{"single batch", []string{"EDDM", "EGLL"}, options{}, separated},
+		{"two batches", []string{"EDDM", "EGLL"}, options{stream: true}, separated},
+		{"first batch empty", []string{"BGGH", "EDDM"}, options{stream: true}, "EDDM\nEDDM 281200Z CAVOK\n"},
+		{"station without data", []string{"EDDM", "BGGH", "EGLL"}, options{}, separated},
+		{"raw", []string{"EDDM", "EGLL"}, options{stream: true, raw: true}, "EDDM 281200Z CAVOK\nEGLL 281200Z CAVOK\n"},
+	} {
+		tc.o.metarOnly, tc.o.n, tc.o.timeout = true, 1, 3
+		var out bytes.Buffer
+		// Stations without data make printWeather return an error; only the layout matters here.
+		printWeather(s.URL, tc.ids, nil, tc.o, &out, io.Discard)
+		got := out.String()
+		if !tc.o.raw {
+			got = strings.ReplaceAll(got, factors(report{}), "")
+		}
+		if got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestRefreshSeparator(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode([]report{{ID: "EDDM", Raw: "EDDM 281200Z CAVOK"}})
+	}))
+	defer s.Close()
+	var out bytes.Buffer
+	o := options{metarOnly: true, n: 1, timeout: 3, printed: new(bool)}
+	for range 2 {
+		if err := printWeather(s.URL, []string{"EDDM"}, nil, o, &out, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+	}
+	block := "EDDM\nEDDM 281200Z CAVOK" + factors(report{}) + "\n"
+	if out.String() != block+"\n"+block {
+		t.Fatalf("got %q", out.String())
+	}
+}
+
 func TestWeatherTimeout(t *testing.T) {
 	err := &url.Error{Op: "Get", URL: endpoint, Err: context.DeadlineExceeded}
 	for seconds, hint := range map[int]string{10: "-t 20", 45: "-t 60", 60: "try again later"} {

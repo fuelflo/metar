@@ -25,6 +25,9 @@ const (
 
 // Only the coordinator writes to the terminal, including verbose diagnostics.
 func printWeather(base string, ids []string, info map[string]string, o options, out, diag io.Writer) error {
+	if o.printed == nil {
+		o.printed = new(bool)
+	}
 	parts := [][]string{ids}
 	if o.stream && len(ids) > 1 && !o.json {
 		mid := len(ids) / 2
