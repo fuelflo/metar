@@ -3,8 +3,8 @@ package main
 
 import (
 	"fmt"
+	"github.com/fuelflo/metar/v2/data"
 	"log"
-	"metar/data"
 	"os"
 )
 

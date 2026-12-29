@@ -5,6 +5,7 @@
 **Airport weather (METAR and TAF) in your terminal.**<br>
 One executable, no account, no API key.
 
+[![Build](https://github.com/fuelflo/metar/actions/workflows/build.yml/badge.svg?branch=master&event=push)](https://github.com/fuelflo/metar/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/fuelflo/metar)](https://github.com/fuelflo/metar/releases/latest)
 [![Go](https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white)](go.mod)
 [![Platforms](https://img.shields.io/badge/Linux%20%7C%20macOS%20%7C%20Windows-amd64%20%2B%20arm64-blue)](https://github.com/fuelflo/metar/releases/latest)
@@ -43,7 +44,15 @@ Times are `HHMM` or `HH:MM` and mean their next occurrence within 24 hours. Whol
 
 ## Install
 
-Download your file and `SHA256SUMS` from the [latest release](https://github.com/fuelflo/metar/releases/latest). Choose `amd64` for Intel/AMD or `arm64` for ARM, including Apple Silicon. macOS files are named `darwin`.
+With Go 1.26 or newer:
+
+```sh
+go install github.com/fuelflo/metar/v2@latest
+```
+
+This installs to `$(go env GOPATH)/bin`, so add that folder to your `PATH`.
+
+**Or download a binary.** Get your file and `SHA256SUMS` from the [latest release](https://github.com/fuelflo/metar/releases/latest). Choose `amd64` for Intel/AMD or `arm64` for ARM, including Apple Silicon. macOS files are named `darwin`.
 
 **Linux (x64)**
 

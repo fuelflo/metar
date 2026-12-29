@@ -1,3 +1,7 @@
+### 2026-12-29 (v2.12.0, fork)
+
+* Install with `go install github.com/fuelflo/metar/v2@latest`. The module path is now `github.com/fuelflo/metar/v2`.
+
 ### 2026-12-29 (v2.11.1, fork)
 
 * Separate airports, and watch mode (`-w`) refreshes, with a blank line in normal output. Compact, raw and JSON output are unchanged.

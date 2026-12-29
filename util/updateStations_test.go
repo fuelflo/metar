@@ -2,7 +2,7 @@ package main
 
 import (
 	"errors"
-	"metar/data"
+	"github.com/fuelflo/metar/v2/data"
 	"os"
 	"path/filepath"
 	"testing"
